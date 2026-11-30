@@ -25,6 +25,12 @@ export const WARDROBE_ITEMS = [
   { id: 'weapon_apple', slot: 'weapon', name: '紅蘋果魔杖', enName: 'Apple Orb Staff', price: 75, bonus: { maxHp: 15, atk: 4 }, desc: '甜香果實魔杖，生命 +15 攻擊 +4' },
   { id: 'weapon_quill', slot: 'weapon', name: '金羽魔法筆', enName: 'Golden Quill', price: 115, bonus: { atk: 7 }, desc: '連擊發音超準確！攻擊 +7' },
   { id: 'weapon_saber', slot: 'weapon', name: '星光彩虹劍', enName: 'Starlight Saber', price: 165, bonus: { maxHp: 20, atk: 10 }, desc: '擊退沈默魔王的傳說光劍！生命 +20 攻擊 +10' },
+
+  // Achievement-Exclusive Gear (4)
+  { id: 'hat_ach_prism', slot: 'hat', name: '彩虹星徽帽', enName: 'Prism Star Cap', price: 0, exclusive: true, unlockByAchId: 'ach_word_100', bonus: { atk: 5, goldBonus: 6 }, desc: '成就「王國全圖鑑大師」限定獎勵！攻擊 +5 金幣 +6' },
+  { id: 'weapon_ach_twin', slot: 'weapon', name: '星光雙色筆劍', enName: 'Twin Star Blade', price: 0, exclusive: true, unlockByAchId: 'ach_combo_10', bonus: { maxHp: 15, atk: 6 }, desc: '成就「十連擊不敗傳說」限定獎勵！生命 +15 攻擊 +6' },
+  { id: 'outfit_ach_guardian', slot: 'outfit', name: '精靈守護披風', enName: 'Sprite Guardian Cloak', price: 0, exclusive: true, unlockByAchId: 'ach_pet_all5', bonus: { maxHp: 25, atk: 4 }, desc: '成就「精靈大集合」限定獎勵！生命 +25 攻擊 +4' },
+  { id: 'style_ach_candy', slot: 'style', name: '星辰糖果捲', enName: 'Starlight Candy Curls', price: 0, exclusive: true, unlockByAchId: 'ach_wardrobe_8', bonus: { maxHp: 15, atk: 2 }, desc: '成就「像素時尚達人」限定獎勵！生命 +15 攻擊 +2' },
 ];
 
 export const WARDROBE_TABS = [

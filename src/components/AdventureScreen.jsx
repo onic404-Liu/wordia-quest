@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CHAPTERS } from '../data/curriculum.js';
+import { CHAPTERS, WORDS } from '../data/curriculum.js';
+import { CHAPTER_STORIES, EPILOGUE_SCRIPT, PROLOGUE_SCRIPT } from '../data/storyData.js';
 import { getHeroBonusStats, getPetStage } from '../data/itemsAndPets.js';
 import {
   HeroSpriteCanvas,
@@ -8,13 +9,19 @@ import {
   PixelWordIcon,
   useAssetManifest,
 } from '../art/spriteLoader.js';
-import { bgmPlayer, playSfx, setSfxMuted, speakChinese, speakEnglish } from '../utils/audio.js';
+import { bgmPlayer, playSfx, setSfxMuted, speakChinese, speakEnglish, unlockAudio } from '../utils/audio.js';
 import { genListenQuestion } from '../utils/questionGen.js';
 import { xpForNextLevel } from '../utils/storage.js';
+import { createChapterWeather, drawChapterWeather } from '../utils/weatherParticles.js';
 import StoryDialog from './StoryDialog.jsx';
-import WardrobeModal from './WardrobeModal.jsx';
-import PetModal from './PetModal.jsx';
+import StoryCutsceneModal from './StoryCutsceneModal.jsx';
+import InteriorScene from './InteriorScene.jsx';
+import { WardrobePanel } from './WardrobeModal.jsx';
+import { PetPanel } from './PetModal.jsx';
 import WordBookModal from './WordBookModal.jsx';
+import AchievementModal from './AchievementModal.jsx';
+import MinigameModal from './MinigameModal.jsx';
+import AccountSwitchModal from './AccountSwitchModal.jsx';
 
 const LANE_WIDTH = 1800;
 const CANVAS_W = 480;
@@ -22,46 +29,99 @@ const CANVAS_H = 224;
 const ROAD_Y = 189;
 const FOOT_Y = 206;
 
-export default function AdventureScreen({ save, onUpdateSave, onStartBattle, onReturnTitle }) {
+export default function AdventureScreen({
+  save,
+  activeSlotId,
+  accountsMeta,
+  onUpdateSave,
+  onSwitchSlot,
+  onResetSlot,
+  onStartBattle,
+  onReturnTitle,
+}) {
   const manifest = useAssetManifest();
   const canvasRef = useRef(null);
+
   const initialChapter = save.currentChapter || 'orchard';
   const initialX = save.chapterPositions?.[initialChapter] ?? 250;
   const heroXRef = useRef(initialX);
   const petXRef = useRef(Math.max(55, initialX - 44));
-  const facingRef = useRef(1); // 1 right, -1 left
+  const facingRef = useRef(1);
   const walkTargetRef = useRef(null);
   const pendingInteractRef = useRef(null);
   const keysRef = useRef({ left: false, right: false });
   const lastStepSfxRef = useRef(0);
-  const chapterPositionsRef = useRef(save.chapterPositions || {});
-  chapterPositionsRef.current = save.chapterPositions || {};
+  const chestSubmittingRef = useRef(false);
 
-  const [modal, setModal] = useState(null); // 'map' | 'wardrobe' | 'pets' | 'wordbook'
+  const [modal, setModal] = useState(null); // 'map' | 'wordbook' | 'achievements' | 'minigame' | 'accounts'
+  const [interiorType, setInteriorType] = useState(null); // null | 'rest' | 'wardrobe' | 'pets'
+  const [wardrobeTab, setWardrobeTab] = useState('hat');
+  const [previewEquipped, setPreviewEquipped] = useState(save.equipped);
+  const [selectedPetId, setSelectedPetId] = useState(save.activePetId || 'pip');
   const [npcDialog, setNpcDialog] = useState(null);
   const [restBanner, setRestBanner] = useState(null);
   const [chestQuiz, setChestQuiz] = useState(null);
   const [chestFeedback, setChestFeedback] = useState('');
   const [nearPrompt, setNearPrompt] = useState(null);
+  const [cutscene, setCutscene] = useState(null); // { title, pages, seenId? }
 
   const chapter = useMemo(
     () => CHAPTERS.find((c) => c.id === save.currentChapter) || CHAPTERS[0],
     [save.currentChapter]
   );
+  const bossDefeated = save.defeatedNodes.includes(chapter.boss.id);
+  const weatherRef = useRef(createChapterWeather(chapter.id, LANE_WIDTH));
 
   const bonuses = getHeroBonusStats(save.equipped);
   const maxHp = save.baseMaxHp + bonuses.maxHp;
   const nextXp = xpForNextLevel(save.level);
   const petData = save.pets?.[save.activePetId] || { unlocked: true, xp: 0 };
   const petStage = getPetStage(petData.xp || 0);
+  const unclaimedAchCount = Math.max(
+    0,
+    (save.achievements?.unlocked?.length || 0) - (save.achievements?.claimed?.length || 0)
+  );
 
-  // Sync SFX mute state
+  // Refs to keep main rAF loop stable without frequent teardown
+  const saveRef = useRef(save);
+  saveRef.current = save;
+  const chapterPositionsRef = useRef(save.chapterPositions || {});
+  chapterPositionsRef.current = save.chapterPositions || {};
+  const blockedRef = useRef(false);
+  blockedRef.current = Boolean(modal || interiorType || chestQuiz || npcDialog || cutscene);
+
+  useEffect(() => {
+    setPreviewEquipped(save.equipped);
+  }, [save.equipped]);
+
   useEffect(() => {
     setSfxMuted(save.sfxMuted);
   }, [save.sfxMuted]);
 
-  // Restore saved hero position when switching chapters
   useEffect(() => {
+    if (save.bgmEnabled) bgmPlayer.start();
+  }, [save.bgmEnabled]);
+
+  // Clear movement keys when any overlay opens or window loses focus (P0 touch/key fix)
+  const clearKeys = useCallback(() => {
+    keysRef.current.left = false;
+    keysRef.current.right = false;
+  }, []);
+
+  useEffect(() => {
+    if (modal || interiorType || chestQuiz || npcDialog || cutscene) {
+      clearKeys();
+    }
+  }, [modal, interiorType, chestQuiz, npcDialog, cutscene, clearKeys]);
+
+  useEffect(() => {
+    window.addEventListener('blur', clearKeys);
+    return () => window.removeEventListener('blur', clearKeys);
+  }, [clearKeys]);
+
+  // Rebuild weather pool & restore saved hero position + trigger story cutscenes on chapter change
+  useEffect(() => {
+    weatherRef.current = createChapterWeather(chapter.id, LANE_WIDTH);
     const savedX = chapterPositionsRef.current?.[chapter.id] ?? 250;
     heroXRef.current = savedX;
     petXRef.current = Math.max(55, savedX - 44);
@@ -70,7 +130,20 @@ export default function AdventureScreen({ save, onUpdateSave, onStartBattle, onR
     setNpcDialog(null);
     setRestBanner(null);
     setChestQuiz(null);
-  }, [chapter.id]);
+    setInteriorType(null);
+
+    const seen = saveRef.current.seenStories || [];
+    const chapStory = CHAPTER_STORIES[chapter.id];
+    if (!seen.includes('prologue')) {
+      setCutscene({ title: '序章：失聲的 Wordia 王國', pages: PROLOGUE_SCRIPT, seenId: 'prologue' });
+    } else if (chapStory?.intro && !seen.includes(`intro_${chapter.id}`)) {
+      setCutscene({
+        title: `Ch.${chapter.order} ${chapter.name}`,
+        pages: chapStory.intro,
+        seenId: `intro_${chapter.id}`,
+      });
+    }
+  }, [chapter.id, chapter.name, chapter.order]);
 
   const persistCurrentPosition = useCallback(() => {
     const curX = Math.round(heroXRef.current);
@@ -81,7 +154,7 @@ export default function AdventureScreen({ save, onUpdateSave, onStartBattle, onR
 
   // Build interactive world nodes for current chapter
   const nodes = useMemo(() => {
-    const list = [
+    return [
       { kind: 'rest', id: `${chapter.id}_rest`, label: chapter.restBuilding.name, x: chapter.restBuilding.x },
       { kind: 'npc', id: chapter.npc.id, label: chapter.npc.name, x: chapter.npc.x },
       { kind: 'shop', id: `${chapter.id}_shop`, label: chapter.shopStall.name, x: chapter.shopStall.x },
@@ -109,41 +182,56 @@ export default function AdventureScreen({ save, onUpdateSave, onStartBattle, onR
         defeated: save.defeatedNodes.includes(chapter.boss.id),
       },
     ];
-    return list;
   }, [chapter, save.openedChests, save.defeatedNodes]);
+
+  const nodesRef = useRef(nodes);
+  nodesRef.current = nodes;
 
   const triggerNodeInteraction = useCallback(
     (node) => {
       if (!node) return;
+      unlockAudio();
       if (node.kind === 'rest') {
-        playSfx('rest');
-        onUpdateSave({ hp: maxHp });
-        speakChinese(chapter.restBuilding.greetingZh, { slow: save.speechSlow });
-        setRestBanner({
-          title: chapter.restBuilding.name,
-          en: chapter.restBuilding.greetingEn,
-          zh: chapter.restBuilding.greetingZh,
-        });
+        playSfx('tap');
+        setInteriorType('rest');
       } else if (node.kind === 'npc') {
         playSfx('tap');
-        speakChinese(chapter.npc.linesZh.join(' '), { slow: save.speechSlow });
-        setNpcDialog(chapter.npc);
+        const chapStory = CHAPTER_STORIES[chapter.id];
+        const gradeKey = saveRef.current.difficulty === 'low' ? 'low' : 'high';
+        const isCleared = saveRef.current.defeatedNodes.includes(chapter.boss.id);
+        let linesZh = chapter.npc.linesZh;
+        if (isCleared && chapStory?.npcPostBoss?.[gradeKey]) {
+          linesZh = chapStory.npcPostBoss[gradeKey];
+        } else if (chapStory?.npcByGrade?.[gradeKey]) {
+          linesZh = chapStory.npcByGrade[gradeKey];
+        }
+        // Castle post-game Mote easter egg!
+        if (chapter.id === 'castle' && isCleared && EPILOGUE_SCRIPT?.revisitEasterEgg) {
+          const egg = EPILOGUE_SCRIPT.revisitEasterEgg;
+          linesZh = [...linesZh, `${egg.speakerName}：${egg[gradeKey]}`];
+        }
+        const cleaned = linesZh.map((l) => l.replace(/\{\{([a-zA-Z0-9_]+)\}\}/g, '$1'));
+        speakChinese(cleaned.join(' '), { slow: saveRef.current.speechSlow });
+        setNpcDialog({
+          ...chapter.npc,
+          linesZh: cleaned,
+        });
       } else if (node.kind === 'shop') {
         playSfx('tap');
-        setModal('wardrobe');
+        setInteriorType('wardrobe');
       } else if (node.kind === 'chest') {
         if (node.opened) {
           playSfx('tap');
           setRestBanner({
             title: '空寶箱',
-            en: 'You already found this treasure!',
             zh: '這個寶箱的金幣與果實已經收進背包囉！',
           });
           return;
         }
         playSfx('tap');
-        const q = genListenQuestion(chapter.id, save.difficulty, save.wrongWords);
-        speakEnglish(q.target.word, { slow: save.speechSlow });
+        chestSubmittingRef.current = false;
+        const q = genListenQuestion(chapter.id, saveRef.current.difficulty, saveRef.current.wrongWords);
+        speakEnglish(q.target.word, { slow: saveRef.current.speechSlow });
         setChestFeedback('');
         setChestQuiz({ q, chest: chapter.chest });
       } else if (node.kind === 'monster' || node.kind === 'boss') {
@@ -153,13 +241,16 @@ export default function AdventureScreen({ save, onUpdateSave, onStartBattle, onR
         onStartBattle(node.enemy);
       }
     },
-    [chapter, maxHp, onStartBattle, onUpdateSave, persistCurrentPosition, save.difficulty, save.speechSlow, save.wrongWords]
+    [chapter, onStartBattle, persistCurrentPosition]
   );
+
+  const triggerNodeRef = useRef(triggerNodeInteraction);
+  triggerNodeRef.current = triggerNodeInteraction;
 
   // Keyboard movement listeners
   useEffect(() => {
     const onKeyDown = (e) => {
-      if (modal || chestQuiz || npcDialog) return;
+      if (blockedRef.current) return;
       if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
         keysRef.current.left = true;
         walkTargetRef.current = null;
@@ -169,7 +260,7 @@ export default function AdventureScreen({ save, onUpdateSave, onStartBattle, onR
       } else if (e.key === ' ' || e.key === 'Enter') {
         if (nearPrompt) {
           e.preventDefault();
-          triggerNodeInteraction(nearPrompt);
+          triggerNodeRef.current(nearPrompt);
         }
       }
     };
@@ -183,9 +274,9 @@ export default function AdventureScreen({ save, onUpdateSave, onStartBattle, onR
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [modal, chestQuiz, npcDialog, nearPrompt, triggerNodeInteraction]);
+  }, [nearPrompt]);
 
-  // Main 16-bit Pixel World Render & Movement Loop (480x224)
+  // Main 16-bit Pixel World Render & Movement Loop (480x224) — decoupled from modal/save churn!
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !manifest?._images) return;
@@ -194,21 +285,16 @@ export default function AdventureScreen({ save, onUpdateSave, onStartBattle, onR
     let rafId = 0;
     let lastTs = performance.now();
 
-    const particles = Array.from({ length: 18 }, (_, i) => ({
-      x: (i * 107) % LANE_WIDTH,
-      y: 25 + ((i * 37) % 130),
-      sp: 10 + (i % 4) * 4,
-    }));
-
     const frameLoop = (now) => {
       const dt = Math.min(0.05, (now - lastTs) / 1000);
       lastTs = now;
-      const t = save.reduceMotion ? 0 : now / 1000;
+      const curSave = saveRef.current;
+      const t = curSave.reduceMotion ? 0 : now / 1000;
+      const curNodes = nodesRef.current;
 
-      // Update Hero horizontal movement
       let moving = false;
       const speed = 155;
-      if (!modal && !chestQuiz && !npcDialog) {
+      if (!blockedRef.current) {
         if (keysRef.current.left) {
           heroXRef.current = Math.max(55, heroXRef.current - speed * dt);
           facingRef.current = -1;
@@ -225,7 +311,7 @@ export default function AdventureScreen({ save, onUpdateSave, onStartBattle, onR
             if (pendingInteractRef.current) {
               const targetNode = pendingInteractRef.current;
               pendingInteractRef.current = null;
-              triggerNodeInteraction(targetNode);
+              triggerNodeRef.current(targetNode);
             }
           } else {
             facingRef.current = diff > 0 ? 1 : -1;
@@ -240,14 +326,12 @@ export default function AdventureScreen({ save, onUpdateSave, onStartBattle, onR
         playSfx('step');
       }
 
-      // Smooth pet trailing behind Hero
       const desiredPetX = heroXRef.current - facingRef.current * 44;
       petXRef.current += (desiredPetX - petXRef.current) * Math.min(1, dt * 6.5);
 
-      // Nearest active node detection (skip defeated monsters/bosses)
       let nearest = null;
       let minDist = 64;
-      for (const nd of nodes) {
+      for (const nd of curNodes) {
         if ((nd.kind === 'monster' || nd.kind === 'boss') && nd.defeated) continue;
         const d = Math.abs(heroXRef.current - nd.x);
         if (d < minDist) {
@@ -255,12 +339,15 @@ export default function AdventureScreen({ save, onUpdateSave, onStartBattle, onR
           nearest = nd;
         }
       }
-      setNearPrompt((prev) => (prev?.id === nearest?.id && prev?.opened === nearest?.opened && prev?.defeated === nearest?.defeated ? prev : nearest));
+      setNearPrompt((prev) =>
+        prev?.id === nearest?.id && prev?.opened === nearest?.opened && prev?.defeated === nearest?.defeated
+          ? prev
+          : nearest
+      );
 
-      // Camera scroll
       const camX = Math.max(0, Math.min(LANE_WIDTH - CANVAS_W, heroXRef.current - CANVAS_W / 2));
 
-      // --- DRAW LAYER 0 & 1: Parallax Pixel Backdrop (640x224) ---
+      // --- LAYER 0 & 1: Parallax Pixel Backdrop ---
       ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
       const bgImg = manifest._images[chapter.bgPath];
       if (bgImg) {
@@ -269,7 +356,7 @@ export default function AdventureScreen({ save, onUpdateSave, onStartBattle, onR
         ctx.drawImage(bgImg, bgOffset, 0, CANVAS_W, CANVAS_H, 0, 0, CANVAS_W, CANVAS_H);
       }
 
-      // --- DRAW LAYER 2: Crisp Foreground Road Band & Roadside Foliage ---
+      // --- LAYER 2: Road & Roadside Foliage ---
       ctx.fillStyle = 'rgba(43, 27, 36, 0.25)';
       ctx.fillRect(0, ROAD_Y - 12, CANVAS_W, 2);
       ctx.fillStyle = chapter.grassColor;
@@ -279,7 +366,6 @@ export default function AdventureScreen({ save, onUpdateSave, onStartBattle, onR
       ctx.fillStyle = '#2b1b24';
       ctx.fillRect(0, ROAD_Y - 4, CANVAS_W, 2);
 
-      // Scrolling pixel cobblestones & roadside tufts
       const startTile = Math.floor(camX / 24) * 24;
       for (let wx = startTile; wx < camX + CANVAS_W + 24; wx += 24) {
         const sx = Math.floor(wx - camX);
@@ -287,20 +373,19 @@ export default function AdventureScreen({ save, onUpdateSave, onStartBattle, onR
         ctx.fillRect(sx + 4, ROAD_Y + 4, 10, 4);
         ctx.fillStyle = 'rgba(43, 27, 36, 0.16)';
         ctx.fillRect(sx + 14, ROAD_Y + 14, 8, 3);
-        // Little flower / grass pixel every 48px
         if ((wx / 24) % 2 === 0) {
           ctx.fillStyle = '#fff5dc';
           ctx.fillRect(sx + 9, ROAD_Y - 8, 3, 3);
         }
       }
 
-      // --- DRAW LAYER 3: World Buildings, Props, NPC, Monsters, Boss ---
       const drawShadow = (sx, y, w) => {
         ctx.fillStyle = 'rgba(43, 27, 36, 0.35)';
         ctx.fillRect(Math.floor(sx - w / 2), y - 2, w, 4);
       };
 
-      for (const nd of nodes) {
+      // --- LAYER 3: Buildings, Props, NPC, Monsters, Boss ---
+      for (const nd of curNodes) {
         const sx = Math.floor(nd.x - camX);
         if (sx < -80 || sx > CANVAS_W + 80) continue;
 
@@ -310,7 +395,6 @@ export default function AdventureScreen({ save, onUpdateSave, onStartBattle, onR
           if (house) {
             ctx.drawImage(house, 0, 0, 56, 56, sx - 28, ROAD_Y + 4 - 52, 56, 56);
           }
-          // Animated chimney smoke
           for (let i = 0; i < 3; i += 1) {
             const ph = (t * 0.65 + i * 0.33) % 1;
             ctx.fillStyle = `rgba(255, 248, 235, ${(1 - ph) * 0.85})`;
@@ -330,14 +414,20 @@ export default function AdventureScreen({ save, onUpdateSave, onStartBattle, onR
         } else if (nd.kind === 'npc') {
           const npcInfo = manifest.npcs[nd.id];
           const npcImg = npcInfo ? manifest._images[npcInfo.sheet] : null;
-          const fr = save.reduceMotion ? 0 : Math.floor(t * 3) % 4;
+          const fr = curSave.reduceMotion ? 0 : Math.floor(t * 3) % 4;
           drawShadow(sx, FOOT_Y, 20);
           if (npcImg) {
             ctx.drawImage(npcImg, fr * 32, 0, 32, 32, sx - 16, FOOT_Y - 29, 32, 32);
           }
         } else if (nd.kind === 'chest') {
           const chImg = manifest._images[manifest.props.chest.sheet];
-          const fr = nd.opened ? (save.reduceMotion ? 2 : 2 + (Math.floor(t * 3) % 2)) : save.reduceMotion ? 0 : Math.floor(t * 2.5) % 2;
+          const fr = nd.opened
+            ? curSave.reduceMotion
+              ? 2
+              : 2 + (Math.floor(t * 3) % 2)
+            : curSave.reduceMotion
+              ? 0
+              : Math.floor(t * 2.5) % 2;
           drawShadow(sx, FOOT_Y, 20);
           if (chImg) {
             ctx.drawImage(chImg, fr * 24, 0, 24, 24, sx - 12, FOOT_Y - 21, 24, 24);
@@ -346,34 +436,36 @@ export default function AdventureScreen({ save, onUpdateSave, onStartBattle, onR
           const mInfo = manifest.monsters[nd.enemy.spriteId];
           const mImg = mInfo ? manifest._images[mInfo.sheet] : null;
           if (!nd.defeated && mImg) {
-            const patrolX = sx + (save.reduceMotion ? 0 : Math.round(Math.sin(t * 1.4 + nd.x) * 14));
-            const fr = save.reduceMotion ? 0 : Math.floor(t * 4) % 4;
+            const patrolX = sx + (curSave.reduceMotion ? 0 : Math.round(Math.sin(t * 1.4 + nd.x) * 14));
+            const fr = curSave.reduceMotion ? 0 : Math.floor(t * 4) % 4;
             drawShadow(patrolX, FOOT_Y, 22);
             ctx.drawImage(mImg, fr * 32, 0, 32, 32, patrolX - 16, FOOT_Y - 27, 32, 32);
           }
         } else if (nd.kind === 'boss') {
           const gateImg = manifest._images[manifest.props.boss_gate.sheet];
-          const gateFr = save.reduceMotion ? 0 : Math.floor(t * 2) % 2;
+          const gateFr = curSave.reduceMotion ? 0 : Math.floor(t * 2) % 2;
           if (gateImg) {
             ctx.drawImage(gateImg, gateFr * 48, 0, 48, 56, sx + 10, ROAD_Y + 4 - 52, 48, 56);
           }
           const bInfo = manifest.monsters[nd.enemy.spriteId];
           const bImg = bInfo ? manifest._images[bInfo.sheet] : null;
           if (!nd.defeated && bImg) {
-            const fr = save.reduceMotion ? 0 : Math.floor(t * 4) % 4;
+            const fr = curSave.reduceMotion ? 0 : Math.floor(t * 4) % 4;
             drawShadow(sx + 4, FOOT_Y, 34);
             ctx.drawImage(bImg, fr * 48, 0, 48, 48, sx - 20, FOOT_Y - 43, 48, 48);
           }
         }
       }
 
-      // --- DRAW LAYER 4: Companion Pet + Hero (grounded cleanly on road at FOOT_Y) ---
+      // --- LAYER 4: Companion Pet + Hero (grounded at FOOT_Y) ---
       const petSx = Math.floor(petXRef.current - camX);
-      const petInfo = manifest.pets[save.activePetId || 'pip'];
-      const petImg = petInfo ? manifest._images[petInfo[`s${petStage}`]] : null;
+      const curPetId = curSave.activePetId || 'pip';
+      const curPetStage = getPetStage(curSave.pets?.[curPetId]?.xp || 0);
+      const petInfo = manifest.pets[curPetId];
+      const petImg = petInfo ? manifest._images[petInfo[`s${curPetStage}`]] : null;
       if (petImg) {
-        const pFr = save.reduceMotion ? 0 : Math.floor(t * 5) % 4;
-        const hopY = save.reduceMotion ? 0 : Math.round(Math.abs(Math.sin(t * 4)) * -2);
+        const pFr = curSave.reduceMotion ? 0 : Math.floor(t * 5) % 4;
+        const hopY = curSave.reduceMotion ? 0 : Math.round(Math.abs(Math.sin(t * 4)) * -2);
         drawShadow(petSx, FOOT_Y, 16);
         ctx.save();
         if (facingRef.current === -1) {
@@ -388,7 +480,7 @@ export default function AdventureScreen({ save, onUpdateSave, onStartBattle, onR
 
       const heroSx = Math.floor(heroXRef.current - camX);
       const heroPose = moving ? manifest.hero.poses.walk : manifest.hero.poses.idle;
-      const heroFr = save.reduceMotion
+      const heroFr = curSave.reduceMotion
         ? heroPose[0]
         : heroPose[Math.floor(t * (moving ? 8 : 4)) % heroPose.length];
 
@@ -402,10 +494,10 @@ export default function AdventureScreen({ save, onUpdateSave, onStartBattle, onR
       }
       const layers = [
         manifest.hero.body,
-        manifest.hero.layers[save.equipped?.style],
-        manifest.hero.layers[save.equipped?.outfit],
-        manifest.hero.layers[save.equipped?.hat],
-        manifest.hero.layers[save.equipped?.weapon],
+        manifest.hero.layers[curSave.equipped?.style],
+        manifest.hero.layers[curSave.equipped?.outfit],
+        manifest.hero.layers[curSave.equipped?.hat],
+        manifest.hero.layers[curSave.equipped?.weapon],
       ];
       for (const src of layers) {
         const lImg = src ? manifest._images[src] : null;
@@ -415,42 +507,36 @@ export default function AdventureScreen({ save, onUpdateSave, onStartBattle, onR
       }
       ctx.restore();
 
-      // Walking dust pixels
-      if (moving && !save.reduceMotion) {
+      if (moving && !curSave.reduceMotion) {
         ctx.fillStyle = 'rgba(255, 248, 235, 0.7)';
         ctx.fillRect(heroSx - facingRef.current * 12, FOOT_Y - 3, 4, 3);
       }
 
-      // --- DRAW LAYER 5: Ambient Chapter Particles ---
-      const pCol =
-        chapter.ambientType === 'fireflies'
-          ? '#d8f2a2'
-          : chapter.ambientType === 'sparkles'
-            ? '#b5e8ff'
-            : chapter.ambientType === 'stars'
-              ? '#fff0b8'
-              : chapter.ambientType === 'embers'
-                ? '#ffd269'
-                : '#ffa2b2';
-      ctx.fillStyle = pCol;
-      for (const pt of particles) {
-        const px = Math.floor(((pt.x + t * pt.sp) % LANE_WIDTH) - camX);
-        if (px < 0 || px > CANVAS_W) continue;
-        const py = Math.floor(pt.y + Math.sin(t * 2 + pt.x) * 8);
-        ctx.fillRect(px, py, 2, 2);
-      }
+      // --- LAYER 5: Dynamic Chapter Weather & Animated Landmarks ---
+      const isBossDown = curSave.defeatedNodes.includes(chapter.boss.id);
+      drawChapterWeather(
+        ctx,
+        weatherRef.current,
+        chapter.id,
+        camX,
+        t,
+        CANVAS_W,
+        ROAD_Y,
+        isBossDown,
+        curSave.reduceMotion
+      );
 
-      if (!save.reduceMotion) {
+      if (!curSave.reduceMotion) {
         rafId = requestAnimationFrame(frameLoop);
       }
     };
 
     rafId = requestAnimationFrame(frameLoop);
     return () => cancelAnimationFrame(rafId);
-  }, [manifest, chapter, nodes, save.equipped, save.activePetId, save.reduceMotion, petStage, modal, chestQuiz, npcDialog, triggerNodeInteraction]);
+  }, [manifest, chapter, save.reduceMotion]);
 
-  // Click anywhere on canvas to walk to node or position
   const handleCanvasClick = (e) => {
+    unlockAudio();
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
@@ -458,7 +544,6 @@ export default function AdventureScreen({ save, onUpdateSave, onStartBattle, onR
     const camX = Math.max(0, Math.min(LANE_WIDTH - CANVAS_W, heroXRef.current - CANVAS_W / 2));
     const worldX = Math.max(55, Math.min(LANE_WIDTH - 65, camX + clickCanvasX));
 
-    // Check if user clicked near an active node (ignore defeated monsters/bosses)
     const hitNode = nodes.find(
       (nd) =>
         !((nd.kind === 'monster' || nd.kind === 'boss') && nd.defeated) &&
@@ -482,6 +567,7 @@ export default function AdventureScreen({ save, onUpdateSave, onStartBattle, onR
   };
 
   const toggleBgm = () => {
+    unlockAudio();
     const next = !save.bgmEnabled;
     if (next) bgmPlayer.start();
     else bgmPlayer.stop();
@@ -489,25 +575,26 @@ export default function AdventureScreen({ save, onUpdateSave, onStartBattle, onR
   };
 
   const handleChestAnswer = (opt) => {
-    if (!chestQuiz) return;
+    if (!chestQuiz || chestSubmittingRef.current) return;
     if (opt.id === chestQuiz.q.target.id) {
+      chestSubmittingRef.current = true;
       playSfx('chest');
       speakChinese(`太棒了！答對了，${opt.zh}，寶箱打開囉！`, { slow: save.speechSlow });
-      const collected = save.collectedWords.includes(opt.id)
-        ? save.collectedWords
-        : [...save.collectedWords, opt.id];
-      onUpdateSave({
-        gold: save.gold + chestQuiz.chest.gold,
-        berries: save.berries + chestQuiz.chest.berries,
-        openedChests: [...save.openedChests, chestQuiz.chest.id],
-        collectedWords: collected,
-        stats: { ...save.stats, totalCorrect: save.stats.totalCorrect + 1 },
-      });
+      onUpdateSave((prev) => ({
+        gold: prev.gold + chestQuiz.chest.gold,
+        berries: prev.berries + chestQuiz.chest.berries,
+        openedChests: prev.openedChests.includes(chestQuiz.chest.id)
+          ? prev.openedChests
+          : [...prev.openedChests, chestQuiz.chest.id],
+        collectedWords: prev.collectedWords.includes(opt.id)
+          ? prev.collectedWords
+          : [...prev.collectedWords, opt.id],
+        stats: { ...prev.stats, totalCorrect: prev.stats.totalCorrect + 1 },
+      }));
       setChestQuiz(null);
       setRestBanner({
         title: '寶箱打開了！',
-        en: `${opt.word} — ${opt.zh}`,
-        zh: `獲得 ${chestQuiz.chest.gold} 金幣與 ${chestQuiz.chest.berries} 顆單字果實！`,
+        zh: `${opt.word}（${opt.zh}）— 獲得 ${chestQuiz.chest.gold} 金幣與 ${chestQuiz.chest.berries} 顆單字果實！`,
       });
     } else {
       playSfx('wrong');
@@ -515,6 +602,64 @@ export default function AdventureScreen({ save, onUpdateSave, onStartBattle, onR
       setChestFeedback(`再聽一次喔！提示：這個單字唸作「${chestQuiz.q.target.word}」（${chestQuiz.q.target.syllables}）`);
     }
   };
+
+  // Interior Rest Cottage callbacks
+  const handleHealRest = () => {
+    playSfx('rest');
+    onUpdateSave({ hp: maxHp });
+    speakChinese(chapter.restBuilding.greetingZh, { slow: save.speechSlow });
+    setRestBanner({ title: chapter.restBuilding.name, zh: chapter.restBuilding.greetingZh });
+  };
+
+  const handleBedStats = () => {
+    playSfx('tap');
+    const msg = `冒險日記：目前已收集 ${save.collectedWords.length} 個單字、戰勝 ${save.stats.battlesWon} 場戰鬥、最高連擊 COMBO x${save.stats.maxCombo || 0}！`;
+    speakChinese(msg, { slow: save.speechSlow });
+    setRestBanner({ title: '小勇者冒險日記', zh: msg });
+  };
+
+  const handleWindowWord = () => {
+    const chapWords = WORDS.filter((w) => w.chapterId === chapter.id);
+    const uncollected = chapWords.filter((w) => !save.collectedWords.includes(w.id));
+    const pickPool = uncollected.length > 0 ? uncollected : chapWords;
+    const w = pickPool[Math.floor(Math.random() * pickPool.length)];
+    if (!w) return;
+    playSfx('tap');
+    speakEnglish(w.word, { slow: save.speechSlow });
+    setRestBanner({
+      title: `窗外的小發現：${w.word}（${w.syllables}）`,
+      zh: `${w.zh} — ${w.example}（${w.exampleZh}）`,
+    });
+  };
+
+  const closeCutscene = () => {
+    const seenId = cutscene?.seenId;
+    setCutscene(null);
+    if (seenId && !save.seenStories.includes(seenId)) {
+      onUpdateSave((prev) => ({
+        seenStories: prev.seenStories.includes(seenId) ? prev.seenStories : [...prev.seenStories, seenId],
+      }));
+    }
+  };
+
+  const bindWalkHandlers = (dir) => ({
+    onPointerDown: (e) => {
+      unlockAudio();
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+      walkTargetRef.current = null;
+      keysRef.current[dir] = true;
+    },
+    onPointerUp: () => {
+      keysRef.current[dir] = false;
+    },
+    onPointerCancel: () => {
+      keysRef.current[dir] = false;
+    },
+    onPointerLeave: () => {
+      keysRef.current[dir] = false;
+    },
+    onContextMenu: (e) => e.preventDefault(),
+  });
 
   return (
     <div className={`game-shell ${save.reduceMotion ? 'reduce-motion' : ''}`}>
@@ -632,8 +777,23 @@ export default function AdventureScreen({ save, onUpdateSave, onStartBattle, onR
             onClick={() => {
               playSfx('tap');
               persistCurrentPosition();
+              setModal('accounts');
+            }}
+            aria-label="切換玩家檔案"
+            title="切換帳號檔案"
+          >
+            <PixelIcon name="switchUser" size={16} />
+          </button>
+
+          <button
+            type="button"
+            className="pixel-btn pixel-btn-xs"
+            onClick={() => {
+              playSfx('tap');
+              persistCurrentPosition();
               onReturnTitle();
             }}
+            aria-label="回到主畫面"
             title="回到主畫面"
           >
             <PixelIcon name="home" size={16} />
@@ -641,153 +801,237 @@ export default function AdventureScreen({ save, onUpdateSave, onStartBattle, onR
         </div>
       </header>
 
-      {/* HORIZONTAL PIXEL WORLD STAGE */}
-      <main className="stage-card pixel-panel">
-        <div className="stage-banner-strip">
-          <div>
-            <strong>Ch.{chapter.order} {chapter.name}</strong>
-            <span className="banner-en"> — {chapter.enName} ({chapter.themeDesc})</span>
+      {/* MAIN WORLD OR ENTERABLE INTERIOR STAGE */}
+      {interiorType ? (
+        <main className="stage-card pixel-panel">
+          <div className="stage-banner-strip">
+            <div>
+              <strong>
+                {interiorType === 'rest' && chapter.restBuilding.name}
+                {interiorType === 'wardrobe' && '勇者換裝試衣間'}
+                {interiorType === 'pets' && '精靈溫室花房'}
+              </strong>
+              <span className="banner-en"> — 點擊室內家具或走動按空白鍵互動</span>
+            </div>
+            <button
+              type="button"
+              className="pixel-btn pixel-btn-xs pixel-btn-danger"
+              onClick={() => {
+                playSfx('tap');
+                setInteriorType(null);
+              }}
+            >
+              <PixelIcon name="home" size={16} />
+              <span>走出小屋</span>
+            </button>
           </div>
-          <span className="banner-tip">
-            點擊場景建築／怪物，或使用鍵盤方向鍵移動並按空白鍵互動
-          </span>
-        </div>
 
-        <div className="world-canvas-container">
-          <canvas
-            ref={canvasRef}
-            width={CANVAS_W}
-            height={CANVAS_H}
-            onClick={handleCanvasClick}
-            className="world-canvas pixel-art"
-            aria-label={`${chapter.name} 橫向冒險舞台`}
+          <InteriorScene
+            type={interiorType}
+            chapter={chapter}
+            save={save}
+            previewEquipped={previewEquipped}
+            selectedPetId={selectedPetId}
+            onHealRest={handleHealRest}
+            onBedStats={handleBedStats}
+            onWindowWord={handleWindowWord}
+            onSelectTab={(tab) => setWardrobeTab(tab)}
+            onSelectPet={(pid) => setSelectedPetId(pid)}
+            onPetCheer={(pid) => {
+              const p = save.pets?.[pid];
+              if (p?.unlocked) playSfx('pet');
+            }}
+            onExit={() => {
+              playSfx('tap');
+              setInteriorType(null);
+            }}
           />
 
-          {nearPrompt && !npcDialog && !chestQuiz && (
-            <button
-              type="button"
-              className="floating-interact-pill pixel-btn pixel-btn-gold"
-              onClick={() => triggerNodeInteraction(nearPrompt)}
-            >
-              <PixelIcon
-                name={
-                  nearPrompt.kind === 'rest'
-                    ? 'heart'
-                    : nearPrompt.kind === 'shop'
-                      ? 'wardrobe'
-                      : nearPrompt.kind === 'chest'
-                        ? 'chest'
-                        : nearPrompt.kind === 'npc'
-                          ? 'book'
-                          : 'sword'
-                }
-                size={18}
-              />
-              <span>
-                {nearPrompt.kind === 'rest' && `進入 ${nearPrompt.label} (免費補滿血)`}
-                {nearPrompt.kind === 'npc' && `對話：${nearPrompt.label}`}
-                {nearPrompt.kind === 'shop' && `逛逛 ${nearPrompt.label}`}
-                {nearPrompt.kind === 'chest' && (nearPrompt.opened ? '已開啟的寶箱' : '打開單字寶箱')}
-                {(nearPrompt.kind === 'monster' || nearPrompt.kind === 'boss') &&
-                  `${nearPrompt.defeated ? '再次挑戰' : '挑戰'} ${nearPrompt.label}`}
-              </span>
-            </button>
+          {interiorType === 'rest' && (
+            <div className="interior-rest-actions">
+              <button type="button" className="pixel-btn pixel-btn-sm pixel-btn-primary" onClick={handleHealRest}>
+                <PixelIcon name="heart" size={18} />
+                <span>在茶桌休息補滿體力</span>
+              </button>
+              <button type="button" className="pixel-btn pixel-btn-sm pixel-btn-secondary" onClick={handleBedStats}>
+                <PixelIcon name="book" size={18} />
+                <span>翻開冒險日記</span>
+              </button>
+              <button type="button" className="pixel-btn pixel-btn-sm pixel-btn-gold" onClick={handleWindowWord}>
+                <PixelIcon name="sparkle" size={18} />
+                <span>窗外單字小故事</span>
+              </button>
+            </div>
           )}
-        </div>
 
-        {/* WALK CONTROLS + QUICK MENU BAR */}
-        <div className="stage-bottom-bar">
-          <div className="walk-controls">
-            <button
-              type="button"
-              className="pixel-btn pixel-btn-md"
-              onPointerDown={() => {
-                walkTargetRef.current = null;
-                keysRef.current.left = true;
-              }}
-              onPointerUp={() => (keysRef.current.left = false)}
-              onPointerLeave={() => (keysRef.current.left = false)}
-            >
-              <PixelIcon name="arrowLeft" size={20} />
-              <span>往左走</span>
-            </button>
-            <button
-              type="button"
-              className="pixel-btn pixel-btn-md"
-              onPointerDown={() => {
-                walkTargetRef.current = null;
-                keysRef.current.right = true;
-              }}
-              onPointerUp={() => (keysRef.current.right = false)}
-              onPointerLeave={() => (keysRef.current.right = false)}
-            >
-              <span>往右走</span>
-              <PixelIcon name="arrowRight" size={20} />
-            </button>
+          {interiorType === 'wardrobe' && (
+            <WardrobePanel
+              save={save}
+              onUpdateSave={onUpdateSave}
+              activeTab={wardrobeTab}
+              onTabChange={setWardrobeTab}
+              previewEquipped={previewEquipped}
+              onPreviewChange={setPreviewEquipped}
+              showPreviewCard={false}
+            />
+          )}
+
+          {interiorType === 'pets' && (
+            <PetPanel
+              save={save}
+              onUpdateSave={onUpdateSave}
+              selectedId={selectedPetId}
+              onSelectId={setSelectedPetId}
+              showShowcase={false}
+            />
+          )}
+        </main>
+      ) : (
+        <main className="stage-card pixel-panel">
+          <div className="stage-banner-strip">
+            <div>
+              <strong>Ch.{chapter.order} {chapter.name}</strong>
+              <span className="banner-en"> — {chapter.enName} ({chapter.themeDesc})</span>
+            </div>
+            <span className="banner-tip">
+              點擊場景建築／怪物，或使用鍵盤方向鍵移動並按空白鍵互動
+            </span>
           </div>
 
-          <nav className="main-nav-buttons" aria-label="遊戲功能選單">
-            <button
-              type="button"
-              className="pixel-btn pixel-btn-md pixel-btn-secondary"
-              onClick={() => {
-                playSfx('tap');
-                setModal('map');
-              }}
-            >
-              <PixelIcon name="map" size={20} />
-              <span>世界地圖</span>
-            </button>
-            <button
-              type="button"
-              className="pixel-btn pixel-btn-md pixel-btn-primary"
-              onClick={() => {
-                playSfx('tap');
-                setModal('wardrobe');
-              }}
-            >
-              <PixelIcon name="wardrobe" size={20} />
-              <span>換裝商店</span>
-            </button>
-            <button
-              type="button"
-              className="pixel-btn pixel-btn-md pixel-btn-gold"
-              onClick={() => {
-                playSfx('tap');
-                setModal('pets');
-              }}
-            >
-              <PixelIcon name="egg" size={20} />
-              <span>精靈小屋</span>
-            </button>
-            <button
-              type="button"
-              className="pixel-btn pixel-btn-md"
-              onClick={() => {
-                playSfx('tap');
-                setModal('wordbook');
-              }}
-            >
-              <PixelIcon name="book" size={20} />
-              <span>單字圖鑑 ({save.collectedWords.length})</span>
-            </button>
-          </nav>
-        </div>
-      </main>
+          <div className="world-canvas-container">
+            <canvas
+              ref={canvasRef}
+              width={CANVAS_W}
+              height={CANVAS_H}
+              onClick={handleCanvasClick}
+              className="world-canvas pixel-art"
+              aria-label={`${chapter.name} 橫向冒險舞台`}
+            />
+
+            {nearPrompt && !npcDialog && !chestQuiz && !cutscene && (
+              <button
+                type="button"
+                className="floating-interact-pill pixel-btn pixel-btn-gold"
+                onClick={() => triggerNodeInteraction(nearPrompt)}
+              >
+                <PixelIcon
+                  name={
+                    nearPrompt.kind === 'rest'
+                      ? 'home'
+                      : nearPrompt.kind === 'shop'
+                        ? 'wardrobe'
+                        : nearPrompt.kind === 'chest'
+                          ? 'chest'
+                          : nearPrompt.kind === 'npc'
+                            ? 'book'
+                            : 'sword'
+                  }
+                  size={18}
+                />
+                <span>
+                  {nearPrompt.kind === 'rest' && `進入 ${nearPrompt.label}`}
+                  {nearPrompt.kind === 'npc' && `對話：${nearPrompt.label}`}
+                  {nearPrompt.kind === 'shop' && `走進 ${nearPrompt.label}`}
+                  {nearPrompt.kind === 'chest' && (nearPrompt.opened ? '已開啟的寶箱' : '打開單字寶箱')}
+                  {(nearPrompt.kind === 'monster' || nearPrompt.kind === 'boss') && `挑戰 ${nearPrompt.label}`}
+                </span>
+              </button>
+            )}
+          </div>
+
+          <div className="stage-bottom-bar">
+            <div className="walk-controls">
+              <button type="button" className="pixel-btn pixel-btn-md" {...bindWalkHandlers('left')}>
+                <PixelIcon name="arrowLeft" size={20} />
+                <span>往左走</span>
+              </button>
+              <button type="button" className="pixel-btn pixel-btn-md" {...bindWalkHandlers('right')}>
+                <span>往右走</span>
+                <PixelIcon name="arrowRight" size={20} />
+              </button>
+            </div>
+
+            <nav className="main-nav-buttons" aria-label="遊戲功能選單">
+              <button
+                type="button"
+                className="pixel-btn pixel-btn-md pixel-btn-secondary"
+                onClick={() => {
+                  playSfx('tap');
+                  setModal('map');
+                }}
+              >
+                <PixelIcon name="map" size={20} />
+                <span>世界地圖</span>
+              </button>
+              <button
+                type="button"
+                className="pixel-btn pixel-btn-md pixel-btn-primary"
+                onClick={() => {
+                  playSfx('tap');
+                  setInteriorType('wardrobe');
+                }}
+              >
+                <PixelIcon name="wardrobe" size={20} />
+                <span>換裝試衣間</span>
+              </button>
+              <button
+                type="button"
+                className="pixel-btn pixel-btn-md pixel-btn-gold"
+                onClick={() => {
+                  playSfx('tap');
+                  setInteriorType('pets');
+                }}
+              >
+                <PixelIcon name="egg" size={20} />
+                <span>精靈溫室</span>
+              </button>
+              <button
+                type="button"
+                className="pixel-btn pixel-btn-md"
+                onClick={() => {
+                  playSfx('tap');
+                  setModal('wordbook');
+                }}
+              >
+                <PixelIcon name="book" size={20} />
+                <span>單字圖鑑 ({save.collectedWords.length})</span>
+              </button>
+              <button
+                type="button"
+                className="pixel-btn pixel-btn-md"
+                onClick={() => {
+                  playSfx('tap');
+                  setModal('minigame');
+                }}
+              >
+                <PixelIcon name="gamepad" size={20} />
+                <span>複習遊戲</span>
+              </button>
+              <button
+                type="button"
+                className="pixel-btn pixel-btn-md"
+                onClick={() => {
+                  playSfx('tap');
+                  setModal('achievements');
+                }}
+              >
+                <PixelIcon name="trophy" size={20} />
+                <span>獎盃{unclaimedAchCount > 0 ? ` (${unclaimedAchCount}可領)` : ''}</span>
+              </button>
+            </nav>
+          </div>
+        </main>
+      )}
 
       {/* REST / TREASURE BANNER */}
       {restBanner && (
-        <div className="toast-banner pixel-panel">
+        <div className="toast-banner pixel-panel" role="status" aria-live="polite">
           <PixelIcon name="heart" size={24} />
           <div>
-            <strong>{restBanner.title}</strong> — <span>{restBanner.en}</span>
+            <strong>{restBanner.title}</strong>
             <p>{restBanner.zh}</p>
           </div>
-          <button
-            type="button"
-            className="pixel-btn pixel-btn-xs"
-            onClick={() => setRestBanner(null)}
-          >
+          <button type="button" className="pixel-btn pixel-btn-xs" onClick={() => setRestBanner(null)}>
             太棒了
           </button>
         </div>
@@ -795,17 +1039,14 @@ export default function AdventureScreen({ save, onUpdateSave, onStartBattle, onR
 
       {/* NPC DIALOGUE POPUP */}
       {npcDialog && (
-        <section className="npc-dialogue-box pixel-panel" aria-label="NPC 對話">
+        <section className="npc-dialogue-box pixel-panel" aria-label="NPC 對話" role="status">
           <div className="npc-portrait-wrap">
-            <NpcSpriteCanvas npcId={npcDialog.id} scale={3} paused={save.reduceMotion} />
+            <NpcSpriteCanvas npcId={npcDialog.id} pose="talk" scale={3} paused={save.reduceMotion} />
           </div>
           <div className="npc-text-col">
             <h2>{npcDialog.name}</h2>
-            {npcDialog.linesEn.map((line, i) => (
-              <div key={i} className="npc-line-pair">
-                <p className="npc-en">{line}</p>
-                <p className="npc-zh">{npcDialog.linesZh[i]}</p>
-              </div>
+            {npcDialog.linesZh.map((line, i) => (
+              <p key={i} className="npc-zh-main">{line}</p>
             ))}
           </div>
           <div className="npc-actions">
@@ -874,7 +1115,7 @@ export default function AdventureScreen({ save, onUpdateSave, onStartBattle, onR
                 </button>
               ))}
             </div>
-            {chestFeedback && <p className="gentle-feedback">{chestFeedback}</p>}
+            {chestFeedback && <p className="gentle-feedback" role="status">{chestFeedback}</p>}
           </div>
         )}
       </StoryDialog>
@@ -889,17 +1130,30 @@ export default function AdventureScreen({ save, onUpdateSave, onStartBattle, onR
       >
         <div className="map-top-bar">
           <p>選擇想前往冒險的章節地區，或開啟自由探索模式直接遊玩全部主題！</p>
-          <button
-            type="button"
-            className={`pixel-btn pixel-btn-sm ${save.freeExploreAll ? 'pixel-btn-gold' : ''}`}
-            onClick={() => {
-              playSfx('tap');
-              onUpdateSave({ freeExploreAll: !save.freeExploreAll });
-            }}
-          >
-            <PixelIcon name={save.freeExploreAll ? 'check' : 'lock'} size={18} />
-            <span>{save.freeExploreAll ? '已開啟：自由探索全部章節' : '開啟全部章節自由探索'}</span>
-          </button>
+          <div className="map-top-actions">
+            <button
+              type="button"
+              className="pixel-btn pixel-btn-xs"
+              onClick={() => {
+                playSfx('tap');
+                setModal(null);
+                setCutscene({ title: '序章：失聲的 Wordia 王國', pages: PROLOGUE_SCRIPT });
+              }}
+            >
+              重看序章故事
+            </button>
+            <button
+              type="button"
+              className={`pixel-btn pixel-btn-sm ${save.freeExploreAll ? 'pixel-btn-gold' : ''}`}
+              onClick={() => {
+                playSfx('tap');
+                onUpdateSave({ freeExploreAll: !save.freeExploreAll });
+              }}
+            >
+              <PixelIcon name={save.freeExploreAll ? 'check' : 'lock'} size={18} />
+              <span>{save.freeExploreAll ? '已開啟：自由探索全部章節' : '開啟全部章節自由探索'}</span>
+            </button>
+          </div>
         </div>
 
         <div className="world-map-grid">
@@ -914,11 +1168,7 @@ export default function AdventureScreen({ save, onUpdateSave, onStartBattle, onR
                 key={ch.id}
                 className={`map-chapter-card pixel-subpanel ${isCur ? 'is-current' : ''} ${!unlocked ? 'is-locked' : ''}`}
               >
-                <img
-                  src={ch.bgPath}
-                  alt={ch.name}
-                  className="map-thumb pixel-art"
-                />
+                <img src={ch.bgPath} alt={ch.name} className="map-thumb pixel-art" />
                 <div className="map-card-body">
                   <div className="map-card-head">
                     <h2>Ch.{ch.order} {ch.name}</h2>
@@ -978,9 +1228,47 @@ export default function AdventureScreen({ save, onUpdateSave, onStartBattle, onR
         </div>
       </StoryDialog>
 
-      <WardrobeModal open={modal === 'wardrobe'} onClose={() => setModal(null)} save={save} onUpdateSave={onUpdateSave} />
-      <PetModal open={modal === 'pets'} onClose={() => setModal(null)} save={save} onUpdateSave={onUpdateSave} />
-      <WordBookModal open={modal === 'wordbook'} onClose={() => setModal(null)} save={save} />
+      <StoryCutsceneModal
+        open={Boolean(cutscene)}
+        onClose={closeCutscene}
+        title={cutscene?.title || '王國故事'}
+        pages={cutscene?.pages || []}
+        difficulty={save.difficulty}
+        speechSlow={save.speechSlow}
+        reduceMotion={save.reduceMotion}
+        heroEquipped={save.equipped}
+      />
+
+      <WordBookModal
+        open={modal === 'wordbook'}
+        onClose={() => setModal(null)}
+        save={save}
+        onOpenMinigame={() => setModal('minigame')}
+      />
+      <AchievementModal
+        open={modal === 'achievements'}
+        onClose={() => setModal(null)}
+        save={save}
+        onUpdateSave={onUpdateSave}
+      />
+      <MinigameModal
+        open={modal === 'minigame'}
+        onClose={() => setModal(null)}
+        save={save}
+        onUpdateSave={onUpdateSave}
+      />
+      <AccountSwitchModal
+        open={modal === 'accounts'}
+        onClose={() => setModal(null)}
+        activeSlotId={activeSlotId}
+        accountsMeta={accountsMeta}
+        onSwitchSlot={(slotId) => {
+          setModal(null);
+          onSwitchSlot(slotId, { goTitleIfNew: true });
+        }}
+        onResetSlot={onResetSlot}
+        reduceMotion={save.reduceMotion}
+      />
     </div>
   );
 }

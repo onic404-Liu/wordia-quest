@@ -4,7 +4,7 @@ import { PixelIcon, PixelWordIcon } from '../art/spriteLoader.js';
 import { CHAPTERS, WORDS } from '../data/curriculum.js';
 import { playSfx, speakEnglish } from '../utils/audio.js';
 
-export default function WordBookModal({ open, onClose, save }) {
+export default function WordBookModal({ open, onClose, save, onOpenMinigame }) {
   const [chapterFilter, setChapterFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
 
@@ -27,6 +27,19 @@ export default function WordBookModal({ open, onClose, save }) {
         <span>
           <PixelIcon name="trophy" size={18} /> 勝利場次：{save.stats.battlesWon}
         </span>
+        {onOpenMinigame && (
+          <button
+            type="button"
+            className="pixel-btn pixel-btn-xs pixel-btn-gold"
+            onClick={() => {
+              playSfx('tap');
+              onOpenMinigame();
+            }}
+          >
+            <PixelIcon name="gamepad" size={16} />
+            <span>用複習小遊戲挑戰錯題／圖鑑</span>
+          </button>
+        )}
       </div>
 
       <div className="wordbook-filters">

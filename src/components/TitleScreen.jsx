@@ -6,14 +6,32 @@ import {
   useAssetManifest,
 } from '../art/spriteLoader.js';
 import { getPetStage } from '../data/itemsAndPets.js';
-import { playSfx, speakChinese } from '../utils/audio.js';
+import { playSfx, speakChinese, unlockAudio } from '../utils/audio.js';
+import { listSlotSummaries } from '../utils/storage.js';
+import AccountSwitchModal from './AccountSwitchModal.jsx';
 
-export default function TitleScreen({ save, onUpdateSave, onStart, onReset }) {
+export default function TitleScreen({
+  save,
+  activeSlotId,
+  accountsMeta,
+  onUpdateSave,
+  onSwitchSlot,
+  onResetSlot,
+  onStart,
+}) {
   const manifest = useAssetManifest();
   const canvasRef = useRef(null);
   const [heroName, setHeroName] = useState(save.heroName || '拼字小勇者');
   const [confirmReset, setConfirmReset] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
 
+  // Sync heroName input whenever active slot changes
+  useEffect(() => {
+    setHeroName(save.heroName || '拼字小勇者');
+    setConfirmReset(false);
+  }, [activeSlotId, save.heroName]);
+
+  const slotSummaries = listSlotSummaries();
   const activePetState = save.pets?.[save.activePetId] || { unlocked: true, xp: 0 };
   const petStage = getPetStage(activePetState.xp || 0);
   const hasProgress =
@@ -70,6 +88,7 @@ export default function TitleScreen({ save, onUpdateSave, onStart, onReset }) {
   }, [manifest, save.reduceMotion]);
 
   const handleStart = () => {
+    unlockAudio();
     playSfx('victory');
     const cleanName = heroName.trim() || '拼字小勇者';
     onUpdateSave({ heroName: cleanName });
@@ -107,12 +126,63 @@ export default function TitleScreen({ save, onUpdateSave, onStart, onReset }) {
           <div className="title-logo-badge">
             <PixelIcon name="crown" size={28} />
             <div>
-              <h1 className="title-main-h1">單字王國大冒險</h1>
+              <h1 className="title-main-h1">單字王國大冒險 2.0</h1>
               <p className="title-sub-en">WORDIA QUEST : 16-BIT ENGLISH RPG</p>
             </div>
             <PixelIcon name="sparkle" size={28} />
           </div>
         </div>
+
+        {/* 3-SLOT MULTI-ACCOUNT SWITCHER BAR */}
+        <section className="title-accounts-bar" aria-label="冒險存檔切換">
+          <div className="title-accounts-head">
+            <span className="field-label">
+              <PixelIcon name="switchUser" size={20} />
+              <span>選擇勇者檔案（雙人／多帳號獨立存檔）</span>
+            </span>
+            <button
+              type="button"
+              className="pixel-btn pixel-btn-xs"
+              onClick={() => {
+                playSfx('tap');
+                setAccountOpen(true);
+              }}
+            >
+              管理全部檔案
+            </button>
+          </div>
+          <div className="title-slot-pills">
+            {slotSummaries.map((slot) => (
+              <button
+                key={slot.id}
+                type="button"
+                className={`title-slot-chip pixel-subpanel ${slot.id === activeSlotId ? 'is-active' : ''}`}
+                onClick={() => {
+                  if (slot.id === activeSlotId) return;
+                  playSfx('tap');
+                  onSwitchSlot(slot.id);
+                }}
+              >
+                <HeroSpriteCanvas
+                  equipped={slot.save.equipped}
+                  pose="idle"
+                  scale={1.5}
+                  paused={save.reduceMotion}
+                />
+                <div className="title-slot-meta">
+                  <strong>{slot.hasProgress ? slot.save.heroName : `${slot.label} (新檔案)`}</strong>
+                  <small>
+                    {slot.hasProgress
+                      ? `Lv.${slot.save.level} ・ ${slot.save.collectedWords.length} 字 ・ ${
+                          slot.save.difficulty === 'low' ? '1-2年級' : '3-6年級'
+                        }`
+                      : '點擊建立新冒險'}
+                  </small>
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
 
         <div className="title-body-grid">
           <section className="title-section">
@@ -130,7 +200,7 @@ export default function TitleScreen({ save, onUpdateSave, onStart, onReset }) {
               placeholder="輸入你的勇者名稱"
             />
             <p className="hint-note">
-              沈默魔王偷走了王國萬物的英文名字！用聽力、拼字與句型魔法，陪精靈夥伴一起找回單字吧！
+              沈默魔王帶走了五顆詞彙水晶！與精靈夥伴一起探索村莊與室內小屋，用聽力、拼字與句型找回單字吧！
             </p>
           </section>
 
@@ -193,20 +263,20 @@ export default function TitleScreen({ save, onUpdateSave, onStart, onReset }) {
               }}
             >
               <PixelIcon name="cross" size={18} />
-              <span>重置存檔</span>
+              <span>重置此檔案</span>
             </button>
           )}
 
           {confirmReset && (
             <div className="reset-confirm-row">
-              <span>確定要清除紀錄從頭開始嗎？</span>
+              <span>確定要清除目前檔案紀錄嗎？</span>
               <button
                 type="button"
                 className="pixel-btn pixel-btn-sm pixel-btn-danger"
                 onClick={() => {
                   playSfx('wrong');
                   setConfirmReset(false);
-                  onReset();
+                  onResetSlot(activeSlotId);
                 }}
               >
                 確定重置
@@ -222,6 +292,16 @@ export default function TitleScreen({ save, onUpdateSave, onStart, onReset }) {
           )}
         </div>
       </div>
+
+      <AccountSwitchModal
+        open={accountOpen}
+        onClose={() => setAccountOpen(false)}
+        activeSlotId={activeSlotId}
+        accountsMeta={accountsMeta}
+        onSwitchSlot={onSwitchSlot}
+        onResetSlot={onResetSlot}
+        reduceMotion={save.reduceMotion}
+      />
     </main>
   );
 }

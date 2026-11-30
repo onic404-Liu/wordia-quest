@@ -1,11 +1,61 @@
-// Web Speech API (en-US pronunciation) + 16-bit cozy RPG Web Audio SFX & BGM
+// Web Speech API (en-US / zh-TW pronunciation) + 16-bit cozy RPG Web Audio SFX & BGM
 
 let audioCtx = null;
 let sfxMuted = false;
+let cachedVoices = [];
+let cachedEnVoice = null;
+let cachedZhVoice = null;
+let voicesListenerBound = false;
+let audioUnlocked = false;
+let speechUnlocked = false;
 
 export function setSfxMuted(muted) {
   sfxMuted = Boolean(muted);
 }
+
+function refreshVoices() {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return [];
+  try {
+    const list = window.speechSynthesis.getVoices() || [];
+    if (list.length > 0) {
+      cachedVoices = list;
+      cachedEnVoice =
+        list.find((v) => v.lang === 'en-US' && /natural|google|microsoft|aria|jenny|zira|samantha/i.test(v.name)) ||
+        list.find((v) => v.lang?.startsWith('en-US')) ||
+        list.find((v) => v.lang?.startsWith('en')) ||
+        null;
+      cachedZhVoice =
+        list.find((v) => v.lang === 'zh-TW' && /natural|google|microsoft|hsiao|yun|mei-jia/i.test(v.name)) ||
+        list.find((v) => v.lang?.startsWith('zh-TW')) ||
+        list.find((v) => v.lang?.startsWith('zh')) ||
+        null;
+    }
+    return cachedVoices;
+  } catch {
+    return [];
+  }
+}
+
+function ensureVoicesReady() {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  if (!voicesListenerBound) {
+    voicesListenerBound = true;
+    try {
+      if (typeof window.speechSynthesis.addEventListener === 'function') {
+        window.speechSynthesis.addEventListener('voiceschanged', refreshVoices);
+      } else {
+        window.speechSynthesis.onvoiceschanged = refreshVoices;
+      }
+    } catch {
+      // Ignore listener errors in restricted environments
+    }
+  }
+  if (cachedVoices.length === 0) {
+    refreshVoices();
+  }
+}
+
+ensureVoicesReady();
 
 function getCtx() {
   if (typeof window === 'undefined') return null;
@@ -14,23 +64,59 @@ function getCtx() {
     if (!AC) return null;
     audioCtx = new AC();
   }
-  if (audioCtx.state === 'suspended') {
+  if (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted') {
     audioCtx.resume().catch(() => {});
   }
   return audioCtx;
 }
 
+export function unlockAudio() {
+  const ctx = getCtx();
+  if (ctx && !audioUnlocked) {
+    try {
+      const buffer = ctx.createBuffer(1, 1, 22050);
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(ctx.destination);
+      source.start(0);
+      audioUnlocked = true;
+    } catch {
+      // Ignore Web Audio unlock failure
+    }
+  }
+
+  ensureVoicesReady();
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window && !speechUnlocked) {
+    try {
+      if (!window.speechSynthesis.speaking && !window.speechSynthesis.pending) {
+        const silentUtter = new SpeechSynthesisUtterance('');
+        silentUtter.volume = 0;
+        silentUtter.lang = 'en-US';
+        window.speechSynthesis.speak(silentUtter);
+      }
+      speechUnlocked = true;
+    } catch {
+      // Ignore SpeechSynthesis unlock failure
+    }
+  }
+}
+
+export function stopSpeech() {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  try {
+    window.speechSynthesis.cancel();
+  } catch {
+    // Gracefully ignore speech errors
+  }
+}
+
 export function speakEnglish(text, { slow = false } = {}) {
   if (typeof window === 'undefined' || !('speechSynthesis' in window) || !text) return;
   try {
+    ensureVoicesReady();
     window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(text);
-    const voices = window.speechSynthesis.getVoices();
-    const enVoice =
-      voices.find((v) => v.lang === 'en-US' && /natural|google|microsoft|aria|jenny|zira/i.test(v.name)) ||
-      voices.find((v) => v.lang?.startsWith('en-US')) ||
-      voices.find((v) => v.lang?.startsWith('en'));
-    if (enVoice) utter.voice = enVoice;
+    if (cachedEnVoice) utter.voice = cachedEnVoice;
     utter.lang = 'en-US';
     utter.rate = slow ? 0.62 : 0.92;
     utter.pitch = 1.05;
@@ -43,14 +129,10 @@ export function speakEnglish(text, { slow = false } = {}) {
 export function speakChinese(text, { slow = false } = {}) {
   if (typeof window === 'undefined' || !('speechSynthesis' in window) || !text) return;
   try {
+    ensureVoicesReady();
     window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(text);
-    const voices = window.speechSynthesis.getVoices();
-    const zhVoice =
-      voices.find((v) => v.lang === 'zh-TW' && /natural|google|microsoft|hsiao|yun/i.test(v.name)) ||
-      voices.find((v) => v.lang?.startsWith('zh-TW')) ||
-      voices.find((v) => v.lang?.startsWith('zh'));
-    if (zhVoice) utter.voice = zhVoice;
+    if (cachedZhVoice) utter.voice = cachedZhVoice;
     utter.lang = 'zh-TW';
     utter.rate = slow ? 0.82 : 1.02;
     utter.pitch = 1.05;
@@ -139,19 +221,38 @@ class CozyBgmPlayer {
   constructor() {
     this.timer = null;
     this.playing = false;
+    this.pausedByVisibility = false;
     this.step = 0;
-    // Warm C-major pentatonic RPG melody
     this.notes = [523, 659, 784, 659, 880, 784, 659, 587, 523, 587, 659, 784, 659, 587, 523, 392];
+    this.visibilityBound = false;
+    this.onVisibilityChange = () => {
+      if (typeof document === 'undefined') return;
+      if (document.hidden) {
+        if (this.playing && !this.pausedByVisibility) {
+          this.pausedByVisibility = true;
+          this._clearTimer();
+        }
+      } else if (this.playing && this.pausedByVisibility) {
+        this.pausedByVisibility = false;
+        getCtx();
+        this._startInterval();
+      }
+    };
   }
 
-  start() {
-    if (this.playing) return;
-    const ctx = getCtx();
-    if (!ctx) return;
-    this.playing = true;
-    this.step = 0;
+  _clearTimer() {
+    if (this.timer) {
+      clearInterval(this.timer);
+      this.timer = null;
+    }
+  }
+
+  _startInterval() {
+    if (this.timer) return;
     this.timer = setInterval(() => {
-      if (!this.playing) return;
+      if (!this.playing || this.pausedByVisibility) return;
+      const ctx = getCtx();
+      if (!ctx || ctx.state !== 'running') return;
       const freq = this.notes[this.step % this.notes.length];
       const bass = this.step % 4 === 0 ? freq / 2 : null;
       const now = ctx.currentTime;
@@ -184,11 +285,31 @@ class CozyBgmPlayer {
     }, 420);
   }
 
+  start() {
+    if (this.playing) return;
+    const ctx = getCtx();
+    if (!ctx) return;
+    this.playing = true;
+    this.pausedByVisibility = typeof document !== 'undefined' && document.hidden;
+    this.step = 0;
+
+    if (typeof document !== 'undefined' && !this.visibilityBound) {
+      document.addEventListener('visibilitychange', this.onVisibilityChange);
+      this.visibilityBound = true;
+    }
+
+    if (!this.pausedByVisibility) {
+      this._startInterval();
+    }
+  }
+
   stop() {
     this.playing = false;
-    if (this.timer) {
-      clearInterval(this.timer);
-      this.timer = null;
+    this.pausedByVisibility = false;
+    this._clearTimer();
+    if (typeof document !== 'undefined' && this.visibilityBound) {
+      document.removeEventListener('visibilitychange', this.onVisibilityChange);
+      this.visibilityBound = false;
     }
   }
 }

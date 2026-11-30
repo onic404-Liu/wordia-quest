@@ -4,6 +4,44 @@ let manifestPromise = null;
 let manifestCache = null;
 const imageCache = new Map();
 
+// Single shared animation timer to avoid spawning multiple setIntervals across sprites
+const TICK_MS = 100;
+let sharedTick = 0;
+let sharedTimerId = null;
+const tickListeners = new Set();
+
+function startSharedTickerIfNeeded() {
+  if (sharedTimerId !== null || tickListeners.size === 0) return;
+  sharedTimerId = setInterval(() => {
+    sharedTick += 1;
+    for (const cb of tickListeners) {
+      cb(sharedTick);
+    }
+  }, TICK_MS);
+}
+
+function stopSharedTickerIfEmpty() {
+  if (sharedTimerId !== null && tickListeners.size === 0) {
+    clearInterval(sharedTimerId);
+    sharedTimerId = null;
+  }
+}
+
+export function useSharedTick(active = true) {
+  const [tick, setTick] = useState(sharedTick);
+  useEffect(() => {
+    if (!active) return undefined;
+    const listener = (nextTick) => setTick(nextTick);
+    tickListeners.add(listener);
+    startSharedTickerIfNeeded();
+    return () => {
+      tickListeners.delete(listener);
+      stopSharedTickerIfEmpty();
+    };
+  }, [active]);
+  return active ? tick : 0;
+}
+
 export function loadImage(src) {
   if (!src) return Promise.resolve(null);
   if (imageCache.has(src)) return imageCache.get(src);
@@ -17,11 +55,6 @@ export function loadImage(src) {
   return p;
 }
 
-export function getLoadedImage(src) {
-  const img = imageCache.get(src);
-  return img && img.__loadedImg ? img.__loadedImg : null;
-}
-
 export async function loadGameAssets() {
   if (manifestCache) return manifestCache;
   if (!manifestPromise) {
@@ -31,12 +64,15 @@ export async function loadGameAssets() {
         manifestCache = manifest;
         const urls = new Set([
           ...Object.values(manifest.backgrounds || {}),
+          ...Object.values(manifest.interiors || {}),
           manifest.hero?.body,
           ...Object.values(manifest.hero?.layers || {}),
           ...Object.values(manifest.pets || {}).flatMap((p) => [p.egg, p.s1, p.s2, p.s3]),
           ...Object.values(manifest.monsters || {}).map((m) => m.sheet),
           ...Object.values(manifest.npcs || {}).map((n) => n.sheet),
           ...Object.values(manifest.props || {}).map((p) => p.sheet),
+          manifest.props?.fxAnim?.sheet,
+          manifest.props?.bossFx?.sheet,
           manifest.uiAtlas?.src,
           manifest.wordAtlas?.src,
         ]);
@@ -75,7 +111,7 @@ export function PixelIcon({ name, size = 24, className = '', title = '' }) {
   }
   const scale = size / 16;
   const imgW = (manifest._images?.[manifest.uiAtlas.src]?.width || 192) * scale;
-  const imgH = (manifest._images?.[manifest.uiAtlas.src]?.height || 48) * scale;
+  const imgH = (manifest._images?.[manifest.uiAtlas.src]?.height || 80) * scale;
   return React.createElement('span', {
     className: `pixel-art pixel-atlas-icon ${className}`,
     role: title ? 'img' : undefined,
@@ -128,19 +164,10 @@ export function PixelWordIcon({ wordId, size = 48, className = '', alt = '' }) {
 }
 
 function useFrameIndex(frameCount, fps, paused) {
-  const [idx, setIdx] = useState(0);
-  useEffect(() => {
-    if (paused || frameCount <= 1) {
-      setIdx(0);
-      return;
-    }
-    const ms = Math.max(80, Math.round(1000 / fps));
-    const t = setInterval(() => {
-      setIdx((v) => (v + 1) % frameCount);
-    }, ms);
-    return () => clearInterval(t);
-  }, [frameCount, fps, paused]);
-  return idx;
+  const active = !paused && frameCount > 1;
+  const tick = useSharedTick(active);
+  if (!active) return 0;
+  return Math.floor((tick * TICK_MS * fps) / 1000) % frameCount;
 }
 
 export function HeroSpriteCanvas({
@@ -153,8 +180,17 @@ export function HeroSpriteCanvas({
 }) {
   const manifest = useAssetManifest();
   const canvasRef = useRef(null);
-  const poseFrames = manifest?.hero?.poses?.[pose] || [0, 1, 2, 3];
-  const fps = pose === 'walk' ? 8 : pose === 'attack' ? 9 : 4;
+  const poseFrames = manifest?.hero?.poses?.[pose] || manifest?.hero?.poses?.idle || [0, 1, 2, 3];
+  const fps =
+    pose === 'walk'
+      ? 8
+      : pose === 'attack'
+        ? 9
+        : pose === 'cast' || pose === 'happy'
+          ? 6
+          : pose === 'rest'
+            ? 2
+            : 4;
   const animStep = useFrameIndex(poseFrames.length, fps, paused);
   const frameIdx = poseFrames[animStep % poseFrames.length] ?? 0;
 
@@ -199,6 +235,7 @@ export function HeroSpriteCanvas({
 export function PetSpriteCanvas({
   petId,
   stage = 1,
+  pose = 'idle',
   scale = 3,
   flipX = false,
   paused = false,
@@ -207,12 +244,18 @@ export function PetSpriteCanvas({
   const manifest = useAssetManifest();
   const canvasRef = useRef(null);
   const petInfo = manifest?.pets?.[petId];
-  const frameIdx = useFrameIndex(petInfo?.frames || 4, 5, paused);
+  const isEgg = stage === 'egg';
+  const poseFrames = isEgg
+    ? petInfo?.eggPoses?.[pose === 'hatch' ? 'hatch' : 'wobble'] || [0, 1, 2, 3]
+    : petInfo?.poses?.[pose] || petInfo?.poses?.idle || [0, 1, 2, 3];
+  const fps = pose === 'cheer' || pose === 'skill' || pose === 'hatch' ? 6 : 5;
+  const animStep = useFrameIndex(poseFrames.length, fps, paused);
+  const frameIdx = poseFrames[animStep % poseFrames.length] ?? 0;
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !manifest?._images || !petInfo) return;
-    const key = stage === 'egg' ? 'egg' : `s${stage}`;
+    const key = isEgg ? 'egg' : `s${stage}`;
     const img = manifest._images[petInfo[key]];
     if (!img) return;
     const ctx = canvas.getContext('2d');
@@ -225,7 +268,7 @@ export function PetSpriteCanvas({
     }
     ctx.drawImage(img, frameIdx * 24, 0, 24, 24, 0, 0, 24, 24);
     ctx.restore();
-  }, [manifest, petInfo, stage, frameIdx, flipX]);
+  }, [manifest, petInfo, isEgg, stage, frameIdx, flipX]);
 
   return React.createElement('canvas', {
     ref: canvasRef,
@@ -250,8 +293,9 @@ export function MonsterSpriteCanvas({
   const info = manifest?.monsters?.[spriteId];
   const fw = info?.frameW || (isBoss ? 48 : 32);
   const fh = info?.frameH || (isBoss ? 48 : 32);
-  const poseFrames = info?.poses?.[pose] || [0, 1, 2, 3];
-  const step = useFrameIndex(poseFrames.length, pose === 'idle' ? 4 : 8, paused);
+  const poseFrames = info?.poses?.[pose] || info?.poses?.idle || [0, 1, 2, 3];
+  const fps = pose === 'idle' ? 4 : pose === 'purify' ? 5 : 8;
+  const step = useFrameIndex(poseFrames.length, fps, paused);
   const frameIdx = poseFrames[step % poseFrames.length] ?? 0;
 
   useEffect(() => {
@@ -275,11 +319,19 @@ export function MonsterSpriteCanvas({
   });
 }
 
-export function NpcSpriteCanvas({ npcId, scale = 3, paused = false, className = '' }) {
+export function NpcSpriteCanvas({
+  npcId,
+  pose = 'idle',
+  scale = 3,
+  paused = false,
+  className = '',
+}) {
   const manifest = useAssetManifest();
   const canvasRef = useRef(null);
   const info = manifest?.npcs?.[npcId];
-  const frameIdx = useFrameIndex(info?.frames || 4, 3, paused);
+  const poseFrames = info?.poses?.[pose] || info?.poses?.idle || [0, 1, 2, 3];
+  const step = useFrameIndex(poseFrames.length, pose === 'talk' ? 5 : 3, paused);
+  const frameIdx = poseFrames[step % poseFrames.length] ?? 0;
 
   useEffect(() => {
     const canvas = canvasRef.current;

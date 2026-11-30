@@ -33,10 +33,10 @@ export default function StoryDialog({
     };
     let pressedOutside = false;
     const onDown = (e) => {
-      pressedOutside = outside(e, dialog);
+      pressedOutside = dialog.open && e.target === dialog && outside(e, dialog);
     };
     const onUp = (e) => {
-      if (pressedOutside && outside(e, dialog)) {
+      if (pressedOutside && dialog.open && e.target === dialog && outside(e, dialog)) {
         dialog.close();
       }
       pressedOutside = false;

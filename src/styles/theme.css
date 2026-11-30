@@ -79,6 +79,9 @@ body {
   box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.7), 0 4px 0 var(--ink);
   transition: background-color 0.15s ease, transform 0.08s ease;
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
 }
 
 .pixel-btn:hover:not(:disabled) {
@@ -130,21 +133,21 @@ body {
 }
 
 .pixel-btn-primary {
-  background: var(--green);
+  background: #2d7a42;
   color: #fff;
 }
 
 .pixel-btn-primary:hover:not(:disabled) {
-  background: #67c977;
+  background: #368d4e;
 }
 
 .pixel-btn-secondary {
-  background: var(--blue);
+  background: #1e5f99;
   color: #fff;
 }
 
 .pixel-btn-secondary:hover:not(:disabled) {
-  background: #62b6ea;
+  background: #2571b4;
 }
 
 .pixel-btn-gold {
@@ -157,12 +160,12 @@ body {
 }
 
 .pixel-btn-danger {
-  background: var(--coral);
+  background: #b82e3a;
   color: #fff;
 }
 
 .pixel-btn-danger:hover:not(:disabled) {
-  background: #f56c6c;
+  background: #c93744;
 }
 
 .pixel-btn-ghost {
@@ -170,9 +173,17 @@ body {
 }
 
 .pixel-btn-rainbow {
-  background: linear-gradient(90deg, #ee5656, #ffd24c, #58b868, #4ea8de, #9b64e0);
+  background: linear-gradient(90deg, #b82e3a, #a66a0b, #2d7a42, #1e5f99, #6236a3);
   color: #fff;
-  text-shadow: 0 2px 0 var(--ink);
+  text-shadow:
+    0 2px 0 #2b1b24,
+    1px 0 0 #2b1b24,
+    -1px 0 0 #2b1b24,
+    0 -1px 0 #2b1b24;
+}
+
+.pixel-btn-rainbow:hover:not(:disabled) {
+  background: linear-gradient(90deg, #c93744, #b57612, #368d4e, #2571b4, #7042b5);
 }
 
 .pixel-input {
@@ -274,4 +285,32 @@ body {
   border-radius: 6px;
   font-size: 13px;
   font-weight: 700;
+}
+
+.reduce-motion .pixel-btn,
+.reduce-motion .pixel-bar-fill,
+.reduce-motion .pixel-bar-trail,
+.reduce-motion .choice-card,
+.reduce-motion .grade-card {
+  transition: none !important;
+  animation: none !important;
+}
+
+.reduce-motion .pixel-btn:active:not(:disabled) {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pixel-btn,
+  .pixel-bar-fill,
+  .pixel-bar-trail,
+  .choice-card,
+  .grade-card {
+    transition: none !important;
+    animation: none !important;
+  }
+
+  .pixel-btn:active:not(:disabled) {
+    transform: none;
+  }
 }

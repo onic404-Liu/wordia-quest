@@ -6,6 +6,15 @@
     "town": "/assets/backgrounds/town.png",
     "castle": "/assets/backgrounds/castle.png"
   },
+  "interiors": {
+    "rest_orchard": "/assets/interiors/rest_orchard.png",
+    "rest_forest": "/assets/interiors/rest_forest.png",
+    "rest_academy": "/assets/interiors/rest_academy.png",
+    "rest_town": "/assets/interiors/rest_town.png",
+    "rest_castle": "/assets/interiors/rest_castle.png",
+    "wardrobe_room": "/assets/interiors/wardrobe_room.png",
+    "pet_greenhouse": "/assets/interiors/pet_greenhouse.png"
+  },
   "hero": {
     "frameW": 32,
     "frameH": 32,
@@ -16,26 +25,43 @@
         2,
         3
       ],
-      "walk": [
+      "idle_alt": [
         4,
         5,
         6,
         7
       ],
-      "attack": [
+      "walk": [
         8,
         9,
-        10
+        10,
+        11
+      ],
+      "cast": [
+        12,
+        13,
+        14
+      ],
+      "attack": [
+        15,
+        16,
+        17,
+        18
       ],
       "hurt": [
-        11,
-        12
+        19,
+        20
       ],
       "happy": [
-        13,
-        14,
-        15,
-        16
+        21,
+        22,
+        23,
+        24
+      ],
+      "rest": [
+        25,
+        26,
+        27
       ]
     },
     "body": "/assets/sprites/hero/body_sheet.png",
@@ -44,21 +70,25 @@
       "style_pink": "/assets/sprites/hero/style_pink.png",
       "style_navy": "/assets/sprites/hero/style_navy.png",
       "style_gold": "/assets/sprites/hero/style_gold.png",
+      "style_ach_candy": "/assets/sprites/hero/style_ach_candy.png",
       "outfit_green": "/assets/sprites/hero/outfit_green.png",
       "outfit_berry": "/assets/sprites/hero/outfit_berry.png",
       "outfit_star": "/assets/sprites/hero/outfit_star.png",
       "outfit_sun": "/assets/sprites/hero/outfit_sun.png",
       "outfit_rainbow": "/assets/sprites/hero/outfit_rainbow.png",
+      "outfit_ach_guardian": "/assets/sprites/hero/outfit_ach_guardian.png",
       "hat_straw": "/assets/sprites/hero/hat_straw.png",
       "hat_wizard": "/assets/sprites/hero/hat_wizard.png",
       "hat_bunny": "/assets/sprites/hero/hat_bunny.png",
       "hat_crown": "/assets/sprites/hero/hat_crown.png",
       "hat_dragon": "/assets/sprites/hero/hat_dragon.png",
+      "hat_ach_prism": "/assets/sprites/hero/hat_ach_prism.png",
       "weapon_pencil": "/assets/sprites/hero/weapon_pencil.png",
       "weapon_crayon": "/assets/sprites/hero/weapon_crayon.png",
       "weapon_apple": "/assets/sprites/hero/weapon_apple.png",
       "weapon_quill": "/assets/sprites/hero/weapon_quill.png",
-      "weapon_saber": "/assets/sprites/hero/weapon_saber.png"
+      "weapon_saber": "/assets/sprites/hero/weapon_saber.png",
+      "weapon_ach_twin": "/assets/sprites/hero/weapon_ach_twin.png"
     }
   },
   "pets": {
@@ -69,7 +99,42 @@
       "s3": "/assets/sprites/pets/pip_s3.png",
       "frameW": 24,
       "frameH": 24,
-      "frames": 4
+      "frames": 12,
+      "eggFrames": 8,
+      "poses": {
+        "idle": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "cheer": [
+          4,
+          5,
+          6,
+          7
+        ],
+        "skill": [
+          8,
+          9,
+          10,
+          11
+        ]
+      },
+      "eggPoses": {
+        "wobble": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "hatch": [
+          4,
+          5,
+          6,
+          7
+        ]
+      }
     },
     "hooty": {
       "egg": "/assets/sprites/pets/hooty_egg.png",
@@ -78,7 +143,42 @@
       "s3": "/assets/sprites/pets/hooty_s3.png",
       "frameW": 24,
       "frameH": 24,
-      "frames": 4
+      "frames": 12,
+      "eggFrames": 8,
+      "poses": {
+        "idle": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "cheer": [
+          4,
+          5,
+          6,
+          7
+        ],
+        "skill": [
+          8,
+          9,
+          10,
+          11
+        ]
+      },
+      "eggPoses": {
+        "wobble": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "hatch": [
+          4,
+          5,
+          6,
+          7
+        ]
+      }
     },
     "puff": {
       "egg": "/assets/sprites/pets/puff_egg.png",
@@ -87,7 +187,42 @@
       "s3": "/assets/sprites/pets/puff_s3.png",
       "frameW": 24,
       "frameH": 24,
-      "frames": 4
+      "frames": 12,
+      "eggFrames": 8,
+      "poses": {
+        "idle": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "cheer": [
+          4,
+          5,
+          6,
+          7
+        ],
+        "skill": [
+          8,
+          9,
+          10,
+          11
+        ]
+      },
+      "eggPoses": {
+        "wobble": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "hatch": [
+          4,
+          5,
+          6,
+          7
+        ]
+      }
     },
     "ticky": {
       "egg": "/assets/sprites/pets/ticky_egg.png",
@@ -96,7 +231,42 @@
       "s3": "/assets/sprites/pets/ticky_s3.png",
       "frameW": 24,
       "frameH": 24,
-      "frames": 4
+      "frames": 12,
+      "eggFrames": 8,
+      "poses": {
+        "idle": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "cheer": [
+          4,
+          5,
+          6,
+          7
+        ],
+        "skill": [
+          8,
+          9,
+          10,
+          11
+        ]
+      },
+      "eggPoses": {
+        "wobble": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "hatch": [
+          4,
+          5,
+          6,
+          7
+        ]
+      }
     },
     "lumi": {
       "egg": "/assets/sprites/pets/lumi_egg.png",
@@ -105,7 +275,42 @@
       "s3": "/assets/sprites/pets/lumi_s3.png",
       "frameW": 24,
       "frameH": 24,
-      "frames": 4
+      "frames": 12,
+      "eggFrames": 8,
+      "poses": {
+        "idle": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "cheer": [
+          4,
+          5,
+          6,
+          7
+        ],
+        "skill": [
+          8,
+          9,
+          10,
+          11
+        ]
+      },
+      "eggPoses": {
+        "wobble": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "hatch": [
+          4,
+          5,
+          6,
+          7
+        ]
+      }
     }
   },
   "monsters": {
@@ -120,13 +325,23 @@
           2,
           3
         ],
-        "attack": [
+        "windup": [
           4,
           5
         ],
-        "hurt": [
+        "attack": [
           6,
           7
+        ],
+        "hurt": [
+          8,
+          9
+        ],
+        "purify": [
+          10,
+          11,
+          12,
+          13
         ]
       }
     },
@@ -141,13 +356,23 @@
           2,
           3
         ],
-        "attack": [
+        "windup": [
           4,
           5
         ],
-        "hurt": [
+        "attack": [
           6,
           7
+        ],
+        "hurt": [
+          8,
+          9
+        ],
+        "purify": [
+          10,
+          11,
+          12,
+          13
         ]
       }
     },
@@ -162,13 +387,23 @@
           2,
           3
         ],
-        "attack": [
+        "windup": [
           4,
           5
         ],
-        "hurt": [
+        "attack": [
           6,
           7
+        ],
+        "hurt": [
+          8,
+          9
+        ],
+        "purify": [
+          10,
+          11,
+          12,
+          13
         ]
       }
     },
@@ -183,13 +418,23 @@
           2,
           3
         ],
-        "attack": [
+        "windup": [
           4,
           5
         ],
-        "hurt": [
+        "attack": [
           6,
           7
+        ],
+        "hurt": [
+          8,
+          9
+        ],
+        "purify": [
+          10,
+          11,
+          12,
+          13
         ]
       }
     },
@@ -204,13 +449,23 @@
           2,
           3
         ],
-        "attack": [
+        "windup": [
           4,
           5
         ],
-        "hurt": [
+        "attack": [
           6,
           7
+        ],
+        "hurt": [
+          8,
+          9
+        ],
+        "purify": [
+          10,
+          11,
+          12,
+          13
         ]
       }
     },
@@ -225,13 +480,23 @@
           2,
           3
         ],
-        "attack": [
+        "windup": [
           4,
           5
         ],
-        "hurt": [
+        "attack": [
           6,
           7
+        ],
+        "hurt": [
+          8,
+          9
+        ],
+        "purify": [
+          10,
+          11,
+          12,
+          13
         ]
       }
     },
@@ -246,13 +511,23 @@
           2,
           3
         ],
-        "attack": [
+        "windup": [
           4,
           5
         ],
-        "hurt": [
+        "attack": [
           6,
           7
+        ],
+        "hurt": [
+          8,
+          9
+        ],
+        "purify": [
+          10,
+          11,
+          12,
+          13
         ]
       }
     },
@@ -267,13 +542,23 @@
           2,
           3
         ],
-        "attack": [
+        "windup": [
           4,
           5
         ],
-        "hurt": [
+        "attack": [
           6,
           7
+        ],
+        "hurt": [
+          8,
+          9
+        ],
+        "purify": [
+          10,
+          11,
+          12,
+          13
         ]
       }
     },
@@ -288,13 +573,23 @@
           2,
           3
         ],
-        "attack": [
+        "windup": [
           4,
           5
         ],
-        "hurt": [
+        "attack": [
           6,
           7
+        ],
+        "hurt": [
+          8,
+          9
+        ],
+        "purify": [
+          10,
+          11,
+          12,
+          13
         ]
       }
     },
@@ -309,13 +604,23 @@
           2,
           3
         ],
-        "attack": [
+        "windup": [
           4,
           5
         ],
-        "hurt": [
+        "attack": [
           6,
           7
+        ],
+        "hurt": [
+          8,
+          9
+        ],
+        "purify": [
+          10,
+          11,
+          12,
+          13
         ]
       }
     },
@@ -330,13 +635,23 @@
           2,
           3
         ],
-        "attack": [
+        "windup": [
           4,
           5
         ],
-        "hurt": [
+        "attack": [
           6,
           7
+        ],
+        "hurt": [
+          8,
+          9
+        ],
+        "purify": [
+          10,
+          11,
+          12,
+          13
         ]
       }
     }
@@ -346,31 +661,91 @@
       "sheet": "/assets/sprites/npcs/granny_pip.png",
       "frameW": 32,
       "frameH": 32,
-      "frames": 4
+      "frames": 6,
+      "poses": {
+        "idle": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "talk": [
+          4,
+          5
+        ]
+      }
     },
     "ranger_leo": {
       "sheet": "/assets/sprites/npcs/ranger_leo.png",
       "frameW": 32,
       "frameH": 32,
-      "frames": 4
+      "frames": 6,
+      "poses": {
+        "idle": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "talk": [
+          4,
+          5
+        ]
+      }
     },
     "miss_lily": {
       "sheet": "/assets/sprites/npcs/miss_lily.png",
       "frameW": 32,
       "frameH": 32,
-      "frames": 4
+      "frames": 6,
+      "poses": {
+        "idle": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "talk": [
+          4,
+          5
+        ]
+      }
     },
     "grandpa_clock": {
       "sheet": "/assets/sprites/npcs/grandpa_clock.png",
       "frameW": 32,
       "frameH": 32,
-      "frames": 4
+      "frames": 6,
+      "poses": {
+        "idle": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "talk": [
+          4,
+          5
+        ]
+      }
     },
     "light_owl": {
       "sheet": "/assets/sprites/npcs/light_owl.png",
       "frameW": 32,
       "frameH": 32,
-      "frames": 4
+      "frames": 6,
+      "poses": {
+        "idle": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "talk": [
+          4,
+          5
+        ]
+      }
     }
   },
   "props": {
@@ -403,6 +778,85 @@
       "frameW": 32,
       "frameH": 32,
       "frames": 6
+    },
+    "fxAnim": {
+      "sheet": "/assets/sprites/props/fx_anim_sheet.png",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 24,
+      "poses": {
+        "charge": [
+          0,
+          1,
+          2
+        ],
+        "slash": [
+          3,
+          4,
+          5
+        ],
+        "fireball": [
+          6,
+          7,
+          8
+        ],
+        "shield": [
+          9,
+          10,
+          11
+        ],
+        "heal": [
+          12,
+          13,
+          14,
+          15
+        ],
+        "rainbow": [
+          16,
+          17,
+          18,
+          19
+        ],
+        "purify": [
+          20,
+          21,
+          22,
+          23
+        ]
+      }
+    },
+    "bossFx": {
+      "sheet": "/assets/sprites/props/boss_fx_sheet.png",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 15,
+      "bosses": {
+        "slime_king": [
+          0,
+          1,
+          2
+        ],
+        "bear_king": [
+          3,
+          4,
+          5
+        ],
+        "chalk_boss": [
+          6,
+          7,
+          8
+        ],
+        "clock_guard": [
+          9,
+          10,
+          11
+        ],
+        "lord_mute": [
+          12,
+          13,
+          14
+        ]
+      }
     }
   },
   "uiAtlas": {
@@ -621,6 +1075,102 @@
       "home": {
         "x": 176,
         "y": 32,
+        "w": 16,
+        "h": 16
+      },
+      "trophy_sprout": {
+        "x": 0,
+        "y": 48,
+        "w": 16,
+        "h": 16
+      },
+      "trophy_book": {
+        "x": 16,
+        "y": 48,
+        "w": 16,
+        "h": 16
+      },
+      "trophy_owl": {
+        "x": 32,
+        "y": 48,
+        "w": 16,
+        "h": 16
+      },
+      "trophy_rainbow": {
+        "x": 48,
+        "y": 48,
+        "w": 16,
+        "h": 16
+      },
+      "trophy_eraser": {
+        "x": 64,
+        "y": 48,
+        "w": 16,
+        "h": 16
+      },
+      "trophy_bolt": {
+        "x": 80,
+        "y": 48,
+        "w": 16,
+        "h": 16
+      },
+      "trophy_flame": {
+        "x": 96,
+        "y": 48,
+        "w": 16,
+        "h": 16
+      },
+      "trophy_starburst": {
+        "x": 112,
+        "y": 48,
+        "w": 16,
+        "h": 16
+      },
+      "trophy_leaf": {
+        "x": 128,
+        "y": 48,
+        "w": 16,
+        "h": 16
+      },
+      "trophy_heart": {
+        "x": 144,
+        "y": 48,
+        "w": 16,
+        "h": 16
+      },
+      "trophy_egg5": {
+        "x": 160,
+        "y": 48,
+        "w": 16,
+        "h": 16
+      },
+      "trophy_ribbon": {
+        "x": 176,
+        "y": 48,
+        "w": 16,
+        "h": 16
+      },
+      "trophy_game": {
+        "x": 0,
+        "y": 64,
+        "w": 16,
+        "h": 16
+      },
+      "trophy_crown": {
+        "x": 16,
+        "y": 64,
+        "w": 16,
+        "h": 16
+      },
+      "switchUser": {
+        "x": 32,
+        "y": 64,
+        "w": 16,
+        "h": 16
+      },
+      "gamepad": {
+        "x": 48,
+        "y": 64,
         "w": 16,
         "h": 16
       }

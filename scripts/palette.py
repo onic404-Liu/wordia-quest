@@ -56,6 +56,21 @@ PAL = {
     'e': (46, 34, 48, 255),        # eye dark
 }
 
+# Extended cozy interior & FX color constants (16-bit warm storybook palette)
+WOOD_WALL = (212, 168, 120, 255)
+WOOD_WALL_SH = (174, 126, 82, 255)
+WOOD_FLOOR = (188, 134, 86, 255)
+WOOD_FLOOR_DK = (146, 98, 58, 255)
+WOOD_TRIM = (104, 62, 42, 255)
+WARM_CREAM = (255, 245, 224, 255)
+WARM_GLOW = (255, 226, 128, 255)
+VELVET_RED = (204, 66, 78, 255)
+VELVET_RED_HI = (242, 114, 122, 255)
+GLASS_TINT = (196, 236, 250, 255)
+GLASS_HI = (236, 250, 255, 255)
+TEAL_GARDEN = (72, 178, 152, 255)
+MINT_LEAF = (148, 224, 146, 255)
+
 
 def ensure_dir(path: str):
     os.makedirs(path, exist_ok=True)

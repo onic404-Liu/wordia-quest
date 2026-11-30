@@ -1,4 +1,7 @@
 import { WORDS, SENTENCES } from '../data/curriculum.js';
+import { EXTRA_LOW_SENTENCES, SAFE_CATEGORY_GROUPS } from '../data/curriculumExtra.js';
+
+const ALL_SENTENCES = [...SENTENCES, ...EXTRA_LOW_SENTENCES];
 
 function pickRandom(arr) {
   return arr[Math.floor(Math.random() * arr.length)];
@@ -13,6 +16,28 @@ export function shuffle(arr) {
   return copy;
 }
 
+function filterFresh(pool, recentIds = []) {
+  if (!Array.isArray(recentIds) || recentIds.length === 0 || pool.length <= 1) {
+    return pool;
+  }
+  const recentSet = new Set(recentIds);
+  const fresh = pool.filter((item) => !recentSet.has(item.id));
+  if (fresh.length > 0) return fresh;
+  const lastId = recentIds[recentIds.length - 1];
+  const notLast = pool.filter((item) => item.id !== lastId);
+  return notLast.length > 0 ? notLast : pool;
+}
+
+function getExcludedCategories(targetCat) {
+  const excluded = new Set([targetCat]);
+  for (const group of Object.values(SAFE_CATEGORY_GROUPS || {})) {
+    if (Array.isArray(group) && group.includes(targetCat)) {
+      for (const cat of group) excluded.add(cat);
+    }
+  }
+  return excluded;
+}
+
 function getChapterWords(chapterId, difficulty) {
   const chapWords = WORDS.filter((w) => w.chapterId === chapterId);
   if (difficulty === 'low') {
@@ -22,17 +47,18 @@ function getChapterWords(chapterId, difficulty) {
   return chapWords;
 }
 
-function pickTargetWord(chapterId, difficulty, wrongWords = []) {
+function pickTargetWord(chapterId, difficulty, wrongWords = [], recentIds = []) {
   const pool = getChapterWords(chapterId, difficulty);
-  const wrongInPool = pool.filter((w) => wrongWords.includes(w.id));
+  const freshPool = filterFresh(pool, recentIds);
+  const wrongInPool = freshPool.filter((w) => wrongWords.includes(w.id));
   if (wrongInPool.length > 0 && Math.random() < 0.25) {
     return pickRandom(wrongInPool);
   }
-  return pickRandom(pool);
+  return pickRandom(freshPool);
 }
 
-export function genListenQuestion(chapterId, difficulty, wrongWords = []) {
-  const target = pickTargetWord(chapterId, difficulty, wrongWords);
+export function genListenQuestion(chapterId, difficulty, wrongWords = [], recentIds = []) {
+  const target = pickTargetWord(chapterId, difficulty, wrongWords, recentIds);
   const choiceCount = difficulty === 'low' ? 3 : 4;
   const pool = WORDS.filter((w) => w.id !== target.id && (w.chapterId === chapterId || difficulty === 'high'));
   const distractors = shuffle(pool).slice(0, choiceCount - 1);
@@ -45,14 +71,16 @@ export function genListenQuestion(chapterId, difficulty, wrongWords = []) {
   };
 }
 
-export function genSpellQuestion(chapterId, difficulty, wrongWords = []) {
+export function genSpellQuestion(chapterId, difficulty, wrongWords = [], recentIds = []) {
   let pool = getChapterWords(chapterId, difficulty);
   if (difficulty === 'low') {
     const short = pool.filter((w) => w.word.length <= 5);
     if (short.length > 0) pool = short;
   }
-  const wrongInPool = pool.filter((w) => wrongWords.includes(w.id));
-  const target = wrongInPool.length > 0 && Math.random() < 0.25 ? pickRandom(wrongInPool) : pickRandom(pool);
+  const freshPool = filterFresh(pool, recentIds);
+  const wrongInPool = freshPool.filter((w) => wrongWords.includes(w.id));
+  const target =
+    wrongInPool.length > 0 && Math.random() < 0.25 ? pickRandom(wrongInPool) : pickRandom(freshPool);
   const letters = target.word.split('');
 
   // In low-grade mode, pre-fill index 0 as a helpful anchor
@@ -61,7 +89,7 @@ export function genSpellQuestion(chapterId, difficulty, wrongWords = []) {
     .map((ch, idx) => ({ id: `${target.id}-${idx}-${ch}`, ch, origIdx: idx }))
     .filter((_, idx) => idx !== prefilledIndex);
 
-  // Add 1 or 2 gentle decoy letters in high-grade mode
+  // Add gentle decoy letter in high-grade mode
   const decoys = [];
   if (difficulty === 'high') {
     const alphabet = 'aeiourstlmn';
@@ -79,10 +107,13 @@ export function genSpellQuestion(chapterId, difficulty, wrongWords = []) {
   };
 }
 
-export function genSentenceQuestion(chapterId, difficulty) {
-  const chapSents = SENTENCES.filter((s) => s.chapterId === chapterId);
+export function genSentenceQuestion(chapterId, difficulty, wrongWordsOrRecent = [], maybeRecentIds) {
+  const recentIds = Array.isArray(maybeRecentIds) ? maybeRecentIds : wrongWordsOrRecent;
+  const chapSents = ALL_SENTENCES.filter((s) => s.chapterId === chapterId);
   const filtered = difficulty === 'low' ? chapSents.filter((s) => s.grade === 'low') : chapSents;
-  const target = pickRandom(filtered.length > 0 ? filtered : chapSents);
+  const basePool = filtered.length > 0 ? filtered : chapSents;
+  const freshPool = filterFresh(basePool, recentIds);
+  const target = pickRandom(freshPool);
   const choiceCount = difficulty === 'low' ? 2 : target.choices.length;
   const wrongChoices = target.choices.filter((c) => c !== target.answer);
   const options = shuffle([target.answer, ...shuffle(wrongChoices).slice(0, choiceCount - 1)]);
@@ -94,14 +125,27 @@ export function genSentenceQuestion(chapterId, difficulty) {
   };
 }
 
-export function genCategoryQuestion(chapterId, difficulty) {
+export function genCategoryQuestion(chapterId, difficulty, wrongWords = [], recentIds = []) {
   const chapWords = getChapterWords(chapterId, difficulty);
-  const categories = [...new Set(chapWords.map((w) => w.category))];
-  const targetCat = pickRandom(categories);
-  const matching = chapWords.filter((w) => w.category === targetCat);
-  const target = pickRandom(matching);
+  const freshPool = filterFresh(chapWords, recentIds);
+  const wrongInPool = freshPool.filter((w) => wrongWords.includes(w.id));
+
+  let target;
+  if (wrongInPool.length > 0 && Math.random() < 0.25) {
+    target = pickRandom(wrongInPool);
+  } else {
+    const categories = [...new Set(freshPool.map((w) => w.category))];
+    const targetCat = pickRandom(categories);
+    const matching = freshPool.filter((w) => w.category === targetCat);
+    target = pickRandom(matching);
+  }
+
   const choiceCount = difficulty === 'low' ? 3 : 4;
-  const others = shuffle(WORDS.filter((w) => w.category !== targetCat)).slice(0, choiceCount - 1);
+  const excludedCats = getExcludedCategories(target.category);
+  const safePool = WORDS.filter((w) => !excludedCats.has(w.category));
+  const fallbackPool = WORDS.filter((w) => w.category !== target.category);
+  const othersPool = safePool.length >= choiceCount - 1 ? safePool : fallbackPool;
+  const others = shuffle(othersPool).slice(0, choiceCount - 1);
   const options = shuffle([target, ...others]);
   return {
     type: 'category',

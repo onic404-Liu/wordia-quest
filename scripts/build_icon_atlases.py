@@ -118,6 +118,37 @@ def build_ui_icons() -> tuple[Image.Image, dict]:
     # home
     reg("home", lambda d: (d.polygon([(2, 8), (8, 2), (14, 8)], fill=PAL["r"]), r(d, 4, 8, 8, 6, PAL["L"]), r(d, 7, 10, 2, 4, PAL["b"])))
 
+    # ---------------- 14 ACHIEVEMENT TROPHY ICONS + SWITCH USER + GAMEPAD (16x16) ----------------
+    def _trophy_base(cup_col, hi_col, accent_fn=None):
+        def f(d):
+            r(d, 4, 3, 8, 6, cup_col)
+            r(d, 5, 4, 3, 3, hi_col)
+            r(d, 2, 4, 2, 3, PAL["Y"])
+            r(d, 12, 4, 2, 3, PAL["Y"])
+            r(d, 7, 9, 2, 3, cup_col)
+            r(d, 5, 12, 6, 2, PAL["b"])
+            if accent_fn:
+                accent_fn(d)
+        return f
+
+    reg("trophy_sprout", _trophy_base(PAL["n"], PAL["y"], lambda d: (r(d, 7, 2, 2, 2, PAL["g"]), dot(d, 9, 1, PAL["m"]))))
+    reg("trophy_book", _trophy_base(PAL["x"], PAL["w"], lambda d: r(d, 6, 5, 4, 3, PAL["u"])))
+    reg("trophy_owl", _trophy_base(PAL["y"], PAL["w"], lambda d: (dot(d, 6, 5, PAL["e"]), dot(d, 9, 5, PAL["e"]))))
+    reg("trophy_rainbow", _trophy_base(PAL["y"], PAL["w"], lambda d: (r(d, 5, 4, 6, 1, PAL["r"]), r(d, 5, 5, 6, 1, PAL["g"]), r(d, 5, 6, 6, 1, PAL["u"]))))
+    reg("trophy_eraser", _trophy_base(PAL["p"], PAL["w"], lambda d: r(d, 6, 5, 4, 3, PAL["u"])))
+    reg("trophy_bolt", _trophy_base(PAL["y"], PAL["w"], lambda d: d.polygon([(8, 3), (6, 6), (9, 6), (7, 8)], fill=PAL["r"])))
+    reg("trophy_flame", _trophy_base(PAL["r"], PAL["n"], lambda d: r(d, 7, 4, 2, 3, PAL["y"])))
+    reg("trophy_starburst", _trophy_base(PAL["v"], PAL["q"], lambda d: (dot(d, 7, 5, PAL["y"]), dot(d, 8, 6, PAL["k"]))))
+    reg("trophy_leaf", _trophy_base(PAL["g"], PAL["m"], lambda d: r(d, 6, 4, 4, 3, PAL["m"])))
+    reg("trophy_heart", _trophy_base(PAL["y"], PAL["w"], lambda d: r(d, 6, 5, 4, 3, PAL["r"])))
+    reg("trophy_egg5", _trophy_base(PAL["k"], PAL["w"], lambda d: (dot(d, 5, 5, PAL["y"]), dot(d, 8, 4, PAL["r"]), dot(d, 10, 5, PAL["g"]))))
+    reg("trophy_ribbon", _trophy_base(PAL["p"], PAL["w"], lambda d: r(d, 5, 5, 6, 2, PAL["P"])))
+    reg("trophy_game", _trophy_base(PAL["u"], PAL["k"], lambda d: (dot(d, 6, 6, PAL["y"]), dot(d, 9, 6, PAL["r"]))))
+    reg("trophy_crown", _trophy_base(PAL["y"], PAL["w"], lambda d: (dot(d, 5, 2, PAL["y"]), dot(d, 8, 2, PAL["r"]), dot(d, 10, 2, PAL["y"]))))
+
+    reg("switchUser", lambda d: (el(d, 3, 3, 5, 5, PAL["s"]), r(d, 2, 8, 7, 5, PAL["u"]), el(d, 8, 5, 5, 5, PAL["s"]), r(d, 8, 10, 6, 4, PAL["r"])))
+    reg("gamepad", lambda d: (r(d, 2, 5, 12, 7, PAL["v"]), r(d, 4, 7, 3, 1, PAL["w"]), r(d, 5, 6, 1, 3, PAL["w"]), dot(d, 10, 7, PAL["y"]), dot(d, 11, 9, PAL["r"])))
+
     cols = 12
     names = list(icons.keys())
     rows = (len(names) + cols - 1) // cols
@@ -293,24 +324,36 @@ def build_manifest(ui_coords: dict, word_coords: dict):
             c: f"/assets/backgrounds/{c}.png"
             for c in ["orchard", "forest", "academy", "town", "castle"]
         },
+        "interiors": {
+            "rest_orchard": "/assets/interiors/rest_orchard.png",
+            "rest_forest": "/assets/interiors/rest_forest.png",
+            "rest_academy": "/assets/interiors/rest_academy.png",
+            "rest_town": "/assets/interiors/rest_town.png",
+            "rest_castle": "/assets/interiors/rest_castle.png",
+            "wardrobe_room": "/assets/interiors/wardrobe_room.png",
+            "pet_greenhouse": "/assets/interiors/pet_greenhouse.png",
+        },
         "hero": {
             "frameW": 32,
             "frameH": 32,
             "poses": {
                 "idle": [0, 1, 2, 3],
-                "walk": [4, 5, 6, 7],
-                "attack": [8, 9, 10],
-                "hurt": [11, 12],
-                "happy": [13, 14, 15, 16],
+                "idle_alt": [4, 5, 6, 7],
+                "walk": [8, 9, 10, 11],
+                "cast": [12, 13, 14],
+                "attack": [15, 16, 17, 18],
+                "hurt": [19, 20],
+                "happy": [21, 22, 23, 24],
+                "rest": [25, 26, 27],
             },
             "body": "/assets/sprites/hero/body_sheet.png",
             "layers": {
                 k: f"/assets/sprites/hero/{k}.png"
                 for k in [
-                    "style_brown", "style_pink", "style_navy", "style_gold",
-                    "outfit_green", "outfit_berry", "outfit_star", "outfit_sun", "outfit_rainbow",
-                    "hat_straw", "hat_wizard", "hat_bunny", "hat_crown", "hat_dragon",
-                    "weapon_pencil", "weapon_crayon", "weapon_apple", "weapon_quill", "weapon_saber",
+                    "style_brown", "style_pink", "style_navy", "style_gold", "style_ach_candy",
+                    "outfit_green", "outfit_berry", "outfit_star", "outfit_sun", "outfit_rainbow", "outfit_ach_guardian",
+                    "hat_straw", "hat_wizard", "hat_bunny", "hat_crown", "hat_dragon", "hat_ach_prism",
+                    "weapon_pencil", "weapon_crayon", "weapon_apple", "weapon_quill", "weapon_saber", "weapon_ach_twin",
                 ]
             },
         },
@@ -322,7 +365,17 @@ def build_manifest(ui_coords: dict, word_coords: dict):
                 "s3": f"/assets/sprites/pets/{pid}_s3.png",
                 "frameW": 24,
                 "frameH": 24,
-                "frames": 4,
+                "frames": 12,
+                "eggFrames": 8,
+                "poses": {
+                    "idle": [0, 1, 2, 3],
+                    "cheer": [4, 5, 6, 7],
+                    "skill": [8, 9, 10, 11],
+                },
+                "eggPoses": {
+                    "wobble": [0, 1, 2, 3],
+                    "hatch": [4, 5, 6, 7],
+                },
             }
             for pid in ["pip", "hooty", "puff", "ticky", "lumi"]
         },
@@ -331,7 +384,13 @@ def build_manifest(ui_coords: dict, word_coords: dict):
                 "sheet": f"/assets/sprites/monsters/{mid}.png",
                 "frameW": 48 if mid in ("slime_king", "bear_king", "chalk_boss", "clock_guard", "lord_mute") else 32,
                 "frameH": 48 if mid in ("slime_king", "bear_king", "chalk_boss", "clock_guard", "lord_mute") else 32,
-                "poses": {"idle": [0, 1, 2, 3], "attack": [4, 5], "hurt": [6, 7]},
+                "poses": {
+                    "idle": [0, 1, 2, 3],
+                    "windup": [4, 5],
+                    "attack": [6, 7],
+                    "hurt": [8, 9],
+                    "purify": [10, 11, 12, 13],
+                },
             }
             for mid in [
                 "slime", "mushroom", "fox_imp", "eraser_bird", "clock_bug", "shadow_beast",
@@ -339,7 +398,13 @@ def build_manifest(ui_coords: dict, word_coords: dict):
             ]
         },
         "npcs": {
-            nid: {"sheet": f"/assets/sprites/npcs/{nid}.png", "frameW": 32, "frameH": 32, "frames": 4}
+            nid: {
+                "sheet": f"/assets/sprites/npcs/{nid}.png",
+                "frameW": 32,
+                "frameH": 32,
+                "frames": 6,
+                "poses": {"idle": [0, 1, 2, 3], "talk": [4, 5]},
+            }
             for nid in ["granny_pip", "ranger_leo", "miss_lily", "grandpa_clock", "light_owl"]
         },
         "props": {
@@ -348,6 +413,34 @@ def build_manifest(ui_coords: dict, word_coords: dict):
             "shop_stall": {"sheet": "/assets/sprites/props/shop_stall.png", "frameW": 48, "frameH": 48, "frames": 1},
             "boss_gate": {"sheet": "/assets/sprites/props/boss_gate.png", "frameW": 48, "frameH": 56, "frames": 2},
             "fx": {"sheet": "/assets/sprites/props/fx_sheet.png", "frameW": 32, "frameH": 32, "frames": 6},
+            "fxAnim": {
+                "sheet": "/assets/sprites/props/fx_anim_sheet.png",
+                "frameW": 32,
+                "frameH": 32,
+                "frames": 24,
+                "poses": {
+                    "charge": [0, 1, 2],
+                    "slash": [3, 4, 5],
+                    "fireball": [6, 7, 8],
+                    "shield": [9, 10, 11],
+                    "heal": [12, 13, 14, 15],
+                    "rainbow": [16, 17, 18, 19],
+                    "purify": [20, 21, 22, 23],
+                },
+            },
+            "bossFx": {
+                "sheet": "/assets/sprites/props/boss_fx_sheet.png",
+                "frameW": 32,
+                "frameH": 32,
+                "frames": 15,
+                "bosses": {
+                    "slime_king": [0, 1, 2],
+                    "bear_king": [3, 4, 5],
+                    "chalk_boss": [6, 7, 8],
+                    "clock_guard": [9, 10, 11],
+                    "lord_mute": [12, 13, 14],
+                },
+            },
         },
         "uiAtlas": {"src": "/assets/sprites/ui_icons.png", "icons": ui_coords},
         "wordAtlas": {"src": "/assets/sprites/word_icons.png", "words": word_coords},
