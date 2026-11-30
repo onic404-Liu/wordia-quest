@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.vite/
+scripts/raw_bg/
+scripts/__pycache__/
+*.pyc
+*.log
+.DS_Store

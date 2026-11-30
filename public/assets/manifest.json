@@ -1,0 +1,1234 @@
+{
+  "backgrounds": {
+    "orchard": "/assets/backgrounds/orchard.png",
+    "forest": "/assets/backgrounds/forest.png",
+    "academy": "/assets/backgrounds/academy.png",
+    "town": "/assets/backgrounds/town.png",
+    "castle": "/assets/backgrounds/castle.png"
+  },
+  "hero": {
+    "frameW": 32,
+    "frameH": 32,
+    "poses": {
+      "idle": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "walk": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "attack": [
+        8,
+        9,
+        10
+      ],
+      "hurt": [
+        11,
+        12
+      ],
+      "happy": [
+        13,
+        14,
+        15,
+        16
+      ]
+    },
+    "body": "/assets/sprites/hero/body_sheet.png",
+    "layers": {
+      "style_brown": "/assets/sprites/hero/style_brown.png",
+      "style_pink": "/assets/sprites/hero/style_pink.png",
+      "style_navy": "/assets/sprites/hero/style_navy.png",
+      "style_gold": "/assets/sprites/hero/style_gold.png",
+      "outfit_green": "/assets/sprites/hero/outfit_green.png",
+      "outfit_berry": "/assets/sprites/hero/outfit_berry.png",
+      "outfit_star": "/assets/sprites/hero/outfit_star.png",
+      "outfit_sun": "/assets/sprites/hero/outfit_sun.png",
+      "outfit_rainbow": "/assets/sprites/hero/outfit_rainbow.png",
+      "hat_straw": "/assets/sprites/hero/hat_straw.png",
+      "hat_wizard": "/assets/sprites/hero/hat_wizard.png",
+      "hat_bunny": "/assets/sprites/hero/hat_bunny.png",
+      "hat_crown": "/assets/sprites/hero/hat_crown.png",
+      "hat_dragon": "/assets/sprites/hero/hat_dragon.png",
+      "weapon_pencil": "/assets/sprites/hero/weapon_pencil.png",
+      "weapon_crayon": "/assets/sprites/hero/weapon_crayon.png",
+      "weapon_apple": "/assets/sprites/hero/weapon_apple.png",
+      "weapon_quill": "/assets/sprites/hero/weapon_quill.png",
+      "weapon_saber": "/assets/sprites/hero/weapon_saber.png"
+    }
+  },
+  "pets": {
+    "pip": {
+      "egg": "/assets/sprites/pets/pip_egg.png",
+      "s1": "/assets/sprites/pets/pip_s1.png",
+      "s2": "/assets/sprites/pets/pip_s2.png",
+      "s3": "/assets/sprites/pets/pip_s3.png",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 4
+    },
+    "hooty": {
+      "egg": "/assets/sprites/pets/hooty_egg.png",
+      "s1": "/assets/sprites/pets/hooty_s1.png",
+      "s2": "/assets/sprites/pets/hooty_s2.png",
+      "s3": "/assets/sprites/pets/hooty_s3.png",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 4
+    },
+    "puff": {
+      "egg": "/assets/sprites/pets/puff_egg.png",
+      "s1": "/assets/sprites/pets/puff_s1.png",
+      "s2": "/assets/sprites/pets/puff_s2.png",
+      "s3": "/assets/sprites/pets/puff_s3.png",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 4
+    },
+    "ticky": {
+      "egg": "/assets/sprites/pets/ticky_egg.png",
+      "s1": "/assets/sprites/pets/ticky_s1.png",
+      "s2": "/assets/sprites/pets/ticky_s2.png",
+      "s3": "/assets/sprites/pets/ticky_s3.png",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 4
+    },
+    "lumi": {
+      "egg": "/assets/sprites/pets/lumi_egg.png",
+      "s1": "/assets/sprites/pets/lumi_s1.png",
+      "s2": "/assets/sprites/pets/lumi_s2.png",
+      "s3": "/assets/sprites/pets/lumi_s3.png",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 4
+    }
+  },
+  "monsters": {
+    "slime": {
+      "sheet": "/assets/sprites/monsters/slime.png",
+      "frameW": 32,
+      "frameH": 32,
+      "poses": {
+        "idle": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "attack": [
+          4,
+          5
+        ],
+        "hurt": [
+          6,
+          7
+        ]
+      }
+    },
+    "mushroom": {
+      "sheet": "/assets/sprites/monsters/mushroom.png",
+      "frameW": 32,
+      "frameH": 32,
+      "poses": {
+        "idle": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "attack": [
+          4,
+          5
+        ],
+        "hurt": [
+          6,
+          7
+        ]
+      }
+    },
+    "fox_imp": {
+      "sheet": "/assets/sprites/monsters/fox_imp.png",
+      "frameW": 32,
+      "frameH": 32,
+      "poses": {
+        "idle": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "attack": [
+          4,
+          5
+        ],
+        "hurt": [
+          6,
+          7
+        ]
+      }
+    },
+    "eraser_bird": {
+      "sheet": "/assets/sprites/monsters/eraser_bird.png",
+      "frameW": 32,
+      "frameH": 32,
+      "poses": {
+        "idle": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "attack": [
+          4,
+          5
+        ],
+        "hurt": [
+          6,
+          7
+        ]
+      }
+    },
+    "clock_bug": {
+      "sheet": "/assets/sprites/monsters/clock_bug.png",
+      "frameW": 32,
+      "frameH": 32,
+      "poses": {
+        "idle": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "attack": [
+          4,
+          5
+        ],
+        "hurt": [
+          6,
+          7
+        ]
+      }
+    },
+    "shadow_beast": {
+      "sheet": "/assets/sprites/monsters/shadow_beast.png",
+      "frameW": 32,
+      "frameH": 32,
+      "poses": {
+        "idle": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "attack": [
+          4,
+          5
+        ],
+        "hurt": [
+          6,
+          7
+        ]
+      }
+    },
+    "slime_king": {
+      "sheet": "/assets/sprites/monsters/slime_king.png",
+      "frameW": 48,
+      "frameH": 48,
+      "poses": {
+        "idle": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "attack": [
+          4,
+          5
+        ],
+        "hurt": [
+          6,
+          7
+        ]
+      }
+    },
+    "bear_king": {
+      "sheet": "/assets/sprites/monsters/bear_king.png",
+      "frameW": 48,
+      "frameH": 48,
+      "poses": {
+        "idle": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "attack": [
+          4,
+          5
+        ],
+        "hurt": [
+          6,
+          7
+        ]
+      }
+    },
+    "chalk_boss": {
+      "sheet": "/assets/sprites/monsters/chalk_boss.png",
+      "frameW": 48,
+      "frameH": 48,
+      "poses": {
+        "idle": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "attack": [
+          4,
+          5
+        ],
+        "hurt": [
+          6,
+          7
+        ]
+      }
+    },
+    "clock_guard": {
+      "sheet": "/assets/sprites/monsters/clock_guard.png",
+      "frameW": 48,
+      "frameH": 48,
+      "poses": {
+        "idle": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "attack": [
+          4,
+          5
+        ],
+        "hurt": [
+          6,
+          7
+        ]
+      }
+    },
+    "lord_mute": {
+      "sheet": "/assets/sprites/monsters/lord_mute.png",
+      "frameW": 48,
+      "frameH": 48,
+      "poses": {
+        "idle": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "attack": [
+          4,
+          5
+        ],
+        "hurt": [
+          6,
+          7
+        ]
+      }
+    }
+  },
+  "npcs": {
+    "granny_pip": {
+      "sheet": "/assets/sprites/npcs/granny_pip.png",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 4
+    },
+    "ranger_leo": {
+      "sheet": "/assets/sprites/npcs/ranger_leo.png",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 4
+    },
+    "miss_lily": {
+      "sheet": "/assets/sprites/npcs/miss_lily.png",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 4
+    },
+    "grandpa_clock": {
+      "sheet": "/assets/sprites/npcs/grandpa_clock.png",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 4
+    },
+    "light_owl": {
+      "sheet": "/assets/sprites/npcs/light_owl.png",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 4
+    }
+  },
+  "props": {
+    "chest": {
+      "sheet": "/assets/sprites/props/chest.png",
+      "frameW": 24,
+      "frameH": 24,
+      "frames": 4
+    },
+    "rest_house": {
+      "sheet": "/assets/sprites/props/rest_house.png",
+      "frameW": 56,
+      "frameH": 56,
+      "frames": 1
+    },
+    "shop_stall": {
+      "sheet": "/assets/sprites/props/shop_stall.png",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 1
+    },
+    "boss_gate": {
+      "sheet": "/assets/sprites/props/boss_gate.png",
+      "frameW": 48,
+      "frameH": 56,
+      "frames": 2
+    },
+    "fx": {
+      "sheet": "/assets/sprites/props/fx_sheet.png",
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 6
+    }
+  },
+  "uiAtlas": {
+    "src": "/assets/sprites/ui_icons.png",
+    "icons": {
+      "heart": {
+        "x": 0,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "heartEmpty": {
+        "x": 16,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "coin": {
+        "x": 32,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "berry": {
+        "x": 48,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "star": {
+        "x": 64,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "starEmpty": {
+        "x": 80,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "sword": {
+        "x": 96,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "fireball": {
+        "x": 112,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "shield": {
+        "x": 128,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "potion": {
+        "x": 144,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "rainbow": {
+        "x": 160,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "sparkle": {
+        "x": 176,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "speaker": {
+        "x": 0,
+        "y": 16,
+        "w": 16,
+        "h": 16
+      },
+      "turtle": {
+        "x": 16,
+        "y": 16,
+        "w": 16,
+        "h": 16
+      },
+      "music": {
+        "x": 32,
+        "y": 16,
+        "w": 16,
+        "h": 16
+      },
+      "musicOff": {
+        "x": 48,
+        "y": 16,
+        "w": 16,
+        "h": 16
+      },
+      "sfx": {
+        "x": 64,
+        "y": 16,
+        "w": 16,
+        "h": 16
+      },
+      "sfxOff": {
+        "x": 80,
+        "y": 16,
+        "w": 16,
+        "h": 16
+      },
+      "map": {
+        "x": 96,
+        "y": 16,
+        "w": 16,
+        "h": 16
+      },
+      "wardrobe": {
+        "x": 112,
+        "y": 16,
+        "w": 16,
+        "h": 16
+      },
+      "egg": {
+        "x": 128,
+        "y": 16,
+        "w": 16,
+        "h": 16
+      },
+      "book": {
+        "x": 144,
+        "y": 16,
+        "w": 16,
+        "h": 16
+      },
+      "chest": {
+        "x": 160,
+        "y": 16,
+        "w": 16,
+        "h": 16
+      },
+      "chestOpen": {
+        "x": 176,
+        "y": 16,
+        "w": 16,
+        "h": 16
+      },
+      "crown": {
+        "x": 0,
+        "y": 32,
+        "w": 16,
+        "h": 16
+      },
+      "arrowLeft": {
+        "x": 16,
+        "y": 32,
+        "w": 16,
+        "h": 16
+      },
+      "arrowRight": {
+        "x": 32,
+        "y": 32,
+        "w": 16,
+        "h": 16
+      },
+      "play": {
+        "x": 48,
+        "y": 32,
+        "w": 16,
+        "h": 16
+      },
+      "pause": {
+        "x": 64,
+        "y": 32,
+        "w": 16,
+        "h": 16
+      },
+      "check": {
+        "x": 80,
+        "y": 32,
+        "w": 16,
+        "h": 16
+      },
+      "cross": {
+        "x": 96,
+        "y": 32,
+        "w": 16,
+        "h": 16
+      },
+      "hint": {
+        "x": 112,
+        "y": 32,
+        "w": 16,
+        "h": 16
+      },
+      "trophy": {
+        "x": 128,
+        "y": 32,
+        "w": 16,
+        "h": 16
+      },
+      "lock": {
+        "x": 144,
+        "y": 32,
+        "w": 16,
+        "h": 16
+      },
+      "bolt": {
+        "x": 160,
+        "y": 32,
+        "w": 16,
+        "h": 16
+      },
+      "home": {
+        "x": 176,
+        "y": 32,
+        "w": 16,
+        "h": 16
+      }
+    }
+  },
+  "wordAtlas": {
+    "src": "/assets/sprites/word_icons.png",
+    "words": {
+      "apple": {
+        "x": 0,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "banana": {
+        "x": 16,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "orange": {
+        "x": 32,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "grape": {
+        "x": 48,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "peach": {
+        "x": 64,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "mango": {
+        "x": 80,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "melon": {
+        "x": 96,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "bread": {
+        "x": 112,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "milk": {
+        "x": 128,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "cake": {
+        "x": 144,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "egg": {
+        "x": 0,
+        "y": 16,
+        "w": 16,
+        "h": 16
+      },
+      "pizza": {
+        "x": 16,
+        "y": 16,
+        "w": 16,
+        "h": 16
+      },
+      "red": {
+        "x": 32,
+        "y": 16,
+        "w": 16,
+        "h": 16
+      },
+      "blue": {
+        "x": 48,
+        "y": 16,
+        "w": 16,
+        "h": 16
+      },
+      "yellow": {
+        "x": 64,
+        "y": 16,
+        "w": 16,
+        "h": 16
+      },
+      "green": {
+        "x": 80,
+        "y": 16,
+        "w": 16,
+        "h": 16
+      },
+      "one": {
+        "x": 96,
+        "y": 16,
+        "w": 16,
+        "h": 16
+      },
+      "three": {
+        "x": 112,
+        "y": 16,
+        "w": 16,
+        "h": 16
+      },
+      "five": {
+        "x": 128,
+        "y": 16,
+        "w": 16,
+        "h": 16
+      },
+      "ten": {
+        "x": 144,
+        "y": 16,
+        "w": 16,
+        "h": 16
+      },
+      "cat": {
+        "x": 0,
+        "y": 32,
+        "w": 16,
+        "h": 16
+      },
+      "dog": {
+        "x": 16,
+        "y": 32,
+        "w": 16,
+        "h": 16
+      },
+      "bird": {
+        "x": 32,
+        "y": 32,
+        "w": 16,
+        "h": 16
+      },
+      "fish": {
+        "x": 48,
+        "y": 32,
+        "w": 16,
+        "h": 16
+      },
+      "duck": {
+        "x": 64,
+        "y": 32,
+        "w": 16,
+        "h": 16
+      },
+      "frog": {
+        "x": 80,
+        "y": 32,
+        "w": 16,
+        "h": 16
+      },
+      "bear": {
+        "x": 96,
+        "y": 32,
+        "w": 16,
+        "h": 16
+      },
+      "lion": {
+        "x": 112,
+        "y": 32,
+        "w": 16,
+        "h": 16
+      },
+      "rabbit": {
+        "x": 128,
+        "y": 32,
+        "w": 16,
+        "h": 16
+      },
+      "elephant": {
+        "x": 144,
+        "y": 32,
+        "w": 16,
+        "h": 16
+      },
+      "monkey": {
+        "x": 0,
+        "y": 48,
+        "w": 16,
+        "h": 16
+      },
+      "panda": {
+        "x": 16,
+        "y": 48,
+        "w": 16,
+        "h": 16
+      },
+      "sun": {
+        "x": 32,
+        "y": 48,
+        "w": 16,
+        "h": 16
+      },
+      "rain": {
+        "x": 48,
+        "y": 48,
+        "w": 16,
+        "h": 16
+      },
+      "cloud": {
+        "x": 64,
+        "y": 48,
+        "w": 16,
+        "h": 16
+      },
+      "wind": {
+        "x": 80,
+        "y": 48,
+        "w": 16,
+        "h": 16
+      },
+      "snow": {
+        "x": 96,
+        "y": 48,
+        "w": 16,
+        "h": 16
+      },
+      "tree": {
+        "x": 112,
+        "y": 48,
+        "w": 16,
+        "h": 16
+      },
+      "flower": {
+        "x": 128,
+        "y": 48,
+        "w": 16,
+        "h": 16
+      },
+      "river": {
+        "x": 144,
+        "y": 48,
+        "w": 16,
+        "h": 16
+      },
+      "book": {
+        "x": 0,
+        "y": 64,
+        "w": 16,
+        "h": 16
+      },
+      "pen": {
+        "x": 16,
+        "y": 64,
+        "w": 16,
+        "h": 16
+      },
+      "pencil": {
+        "x": 32,
+        "y": 64,
+        "w": 16,
+        "h": 16
+      },
+      "ruler": {
+        "x": 48,
+        "y": 64,
+        "w": 16,
+        "h": 16
+      },
+      "eraser": {
+        "x": 64,
+        "y": 64,
+        "w": 16,
+        "h": 16
+      },
+      "bag": {
+        "x": 80,
+        "y": 64,
+        "w": 16,
+        "h": 16
+      },
+      "desk": {
+        "x": 96,
+        "y": 64,
+        "w": 16,
+        "h": 16
+      },
+      "chair": {
+        "x": 112,
+        "y": 64,
+        "w": 16,
+        "h": 16
+      },
+      "run": {
+        "x": 128,
+        "y": 64,
+        "w": 16,
+        "h": 16
+      },
+      "jump": {
+        "x": 144,
+        "y": 64,
+        "w": 16,
+        "h": 16
+      },
+      "swim": {
+        "x": 0,
+        "y": 80,
+        "w": 16,
+        "h": 16
+      },
+      "read": {
+        "x": 16,
+        "y": 80,
+        "w": 16,
+        "h": 16
+      },
+      "write": {
+        "x": 32,
+        "y": 80,
+        "w": 16,
+        "h": 16
+      },
+      "sing": {
+        "x": 48,
+        "y": 80,
+        "w": 16,
+        "h": 16
+      },
+      "dance": {
+        "x": 64,
+        "y": 80,
+        "w": 16,
+        "h": 16
+      },
+      "sleep": {
+        "x": 80,
+        "y": 80,
+        "w": 16,
+        "h": 16
+      },
+      "hand": {
+        "x": 96,
+        "y": 80,
+        "w": 16,
+        "h": 16
+      },
+      "foot": {
+        "x": 112,
+        "y": 80,
+        "w": 16,
+        "h": 16
+      },
+      "eye": {
+        "x": 128,
+        "y": 80,
+        "w": 16,
+        "h": 16
+      },
+      "ear": {
+        "x": 144,
+        "y": 80,
+        "w": 16,
+        "h": 16
+      },
+      "mom": {
+        "x": 0,
+        "y": 96,
+        "w": 16,
+        "h": 16
+      },
+      "dad": {
+        "x": 16,
+        "y": 96,
+        "w": 16,
+        "h": 16
+      },
+      "sister": {
+        "x": 32,
+        "y": 96,
+        "w": 16,
+        "h": 16
+      },
+      "brother": {
+        "x": 48,
+        "y": 96,
+        "w": 16,
+        "h": 16
+      },
+      "grandma": {
+        "x": 64,
+        "y": 96,
+        "w": 16,
+        "h": 16
+      },
+      "doctor": {
+        "x": 80,
+        "y": 96,
+        "w": 16,
+        "h": 16
+      },
+      "teacher": {
+        "x": 96,
+        "y": 96,
+        "w": 16,
+        "h": 16
+      },
+      "cook": {
+        "x": 112,
+        "y": 96,
+        "w": 16,
+        "h": 16
+      },
+      "home": {
+        "x": 128,
+        "y": 96,
+        "w": 16,
+        "h": 16
+      },
+      "school": {
+        "x": 144,
+        "y": 96,
+        "w": 16,
+        "h": 16
+      },
+      "park": {
+        "x": 0,
+        "y": 112,
+        "w": 16,
+        "h": 16
+      },
+      "shop": {
+        "x": 16,
+        "y": 112,
+        "w": 16,
+        "h": 16
+      },
+      "zoo": {
+        "x": 32,
+        "y": 112,
+        "w": 16,
+        "h": 16
+      },
+      "library": {
+        "x": 48,
+        "y": 112,
+        "w": 16,
+        "h": 16
+      },
+      "bus": {
+        "x": 64,
+        "y": 112,
+        "w": 16,
+        "h": 16
+      },
+      "bike": {
+        "x": 80,
+        "y": 112,
+        "w": 16,
+        "h": 16
+      },
+      "train": {
+        "x": 96,
+        "y": 112,
+        "w": 16,
+        "h": 16
+      },
+      "clock": {
+        "x": 112,
+        "y": 112,
+        "w": 16,
+        "h": 16
+      },
+      "morning": {
+        "x": 128,
+        "y": 112,
+        "w": 16,
+        "h": 16
+      },
+      "night": {
+        "x": 144,
+        "y": 112,
+        "w": 16,
+        "h": 16
+      },
+      "king": {
+        "x": 0,
+        "y": 128,
+        "w": 16,
+        "h": 16
+      },
+      "queen": {
+        "x": 16,
+        "y": 128,
+        "w": 16,
+        "h": 16
+      },
+      "knight": {
+        "x": 32,
+        "y": 128,
+        "w": 16,
+        "h": 16
+      },
+      "dragon": {
+        "x": 48,
+        "y": 128,
+        "w": 16,
+        "h": 16
+      },
+      "castle": {
+        "x": 64,
+        "y": 128,
+        "w": 16,
+        "h": 16
+      },
+      "crown": {
+        "x": 80,
+        "y": 128,
+        "w": 16,
+        "h": 16
+      },
+      "sword": {
+        "x": 96,
+        "y": 128,
+        "w": 16,
+        "h": 16
+      },
+      "shield": {
+        "x": 112,
+        "y": 128,
+        "w": 16,
+        "h": 16
+      },
+      "magic": {
+        "x": 128,
+        "y": 128,
+        "w": 16,
+        "h": 16
+      },
+      "star": {
+        "x": 144,
+        "y": 128,
+        "w": 16,
+        "h": 16
+      },
+      "moon": {
+        "x": 0,
+        "y": 144,
+        "w": 16,
+        "h": 16
+      },
+      "key": {
+        "x": 16,
+        "y": 144,
+        "w": 16,
+        "h": 16
+      },
+      "gift": {
+        "x": 32,
+        "y": 144,
+        "w": 16,
+        "h": 16
+      },
+      "music": {
+        "x": 48,
+        "y": 144,
+        "w": 16,
+        "h": 16
+      },
+      "happy": {
+        "x": 64,
+        "y": 144,
+        "w": 16,
+        "h": 16
+      },
+      "brave": {
+        "x": 80,
+        "y": 144,
+        "w": 16,
+        "h": 16
+      },
+      "smart": {
+        "x": 96,
+        "y": 144,
+        "w": 16,
+        "h": 16
+      },
+      "kind": {
+        "x": 112,
+        "y": 144,
+        "w": 16,
+        "h": 16
+      },
+      "friend": {
+        "x": 128,
+        "y": 144,
+        "w": 16,
+        "h": 16
+      },
+      "dream": {
+        "x": 144,
+        "y": 144,
+        "w": 16,
+        "h": 16
+      }
+    }
+  }
+}

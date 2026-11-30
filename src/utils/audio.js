@@ -1,0 +1,196 @@
+// Web Speech API (en-US pronunciation) + 16-bit cozy RPG Web Audio SFX & BGM
+
+let audioCtx = null;
+let sfxMuted = false;
+
+export function setSfxMuted(muted) {
+  sfxMuted = Boolean(muted);
+}
+
+function getCtx() {
+  if (typeof window === 'undefined') return null;
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    audioCtx = new AC();
+  }
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume().catch(() => {});
+  }
+  return audioCtx;
+}
+
+export function speakEnglish(text, { slow = false } = {}) {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window) || !text) return;
+  try {
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    const voices = window.speechSynthesis.getVoices();
+    const enVoice =
+      voices.find((v) => v.lang === 'en-US' && /natural|google|microsoft|aria|jenny|zira/i.test(v.name)) ||
+      voices.find((v) => v.lang?.startsWith('en-US')) ||
+      voices.find((v) => v.lang?.startsWith('en'));
+    if (enVoice) utter.voice = enVoice;
+    utter.lang = 'en-US';
+    utter.rate = slow ? 0.62 : 0.92;
+    utter.pitch = 1.05;
+    window.speechSynthesis.speak(utter);
+  } catch {
+    // Gracefully ignore speech errors in headless browsers
+  }
+}
+
+export function speakChinese(text, { slow = false } = {}) {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window) || !text) return;
+  try {
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    const voices = window.speechSynthesis.getVoices();
+    const zhVoice =
+      voices.find((v) => v.lang === 'zh-TW' && /natural|google|microsoft|hsiao|yun/i.test(v.name)) ||
+      voices.find((v) => v.lang?.startsWith('zh-TW')) ||
+      voices.find((v) => v.lang?.startsWith('zh'));
+    if (zhVoice) utter.voice = zhVoice;
+    utter.lang = 'zh-TW';
+    utter.rate = slow ? 0.82 : 1.02;
+    utter.pitch = 1.05;
+    window.speechSynthesis.speak(utter);
+  } catch {
+    // Gracefully ignore speech errors in headless browsers
+  }
+}
+
+function playTone(freq, duration, { type = 'triangle', gain = 0.08, delay = 0, slideTo = null } = {}) {
+  if (sfxMuted) return;
+  const ctx = getCtx();
+  if (!ctx) return;
+  const now = ctx.currentTime + delay;
+  const osc = ctx.createOscillator();
+  const amp = ctx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, now);
+  if (slideTo) {
+    osc.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), now + duration);
+  }
+  amp.gain.setValueAtTime(0.0001, now);
+  amp.gain.linearRampToValueAtTime(gain, now + 0.012);
+  amp.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+  osc.connect(amp);
+  amp.connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + duration + 0.02);
+}
+
+export function playSfx(kind) {
+  if (sfxMuted) return;
+  switch (kind) {
+    case 'tap':
+      playTone(620, 0.06, { type: 'triangle', gain: 0.05, slideTo: 780 });
+      break;
+    case 'step':
+      playTone(170, 0.04, { type: 'sine', gain: 0.03, slideTo: 120 });
+      break;
+    case 'hit':
+      playTone(320, 0.08, { type: 'square', gain: 0.06, slideTo: 520 });
+      playTone(660, 0.12, { type: 'triangle', gain: 0.08, delay: 0.05 });
+      break;
+    case 'crit':
+      playTone(523, 0.09, { type: 'triangle', gain: 0.09 });
+      playTone(659, 0.09, { type: 'triangle', gain: 0.09, delay: 0.07 });
+      playTone(784, 0.14, { type: 'square', gain: 0.07, delay: 0.14 });
+      playTone(1046, 0.22, { type: 'triangle', gain: 0.1, delay: 0.21 });
+      break;
+    case 'wrong':
+      playTone(280, 0.14, { type: 'triangle', gain: 0.07, slideTo: 180 });
+      playTone(190, 0.18, { type: 'sine', gain: 0.06, delay: 0.1 });
+      break;
+    case 'heal':
+    case 'rest':
+      playTone(523, 0.11, { type: 'sine', gain: 0.08 });
+      playTone(659, 0.11, { type: 'sine', gain: 0.08, delay: 0.09 });
+      playTone(784, 0.18, { type: 'triangle', gain: 0.08, delay: 0.18 });
+      break;
+    case 'coin':
+    case 'chest':
+      playTone(988, 0.07, { type: 'square', gain: 0.05 });
+      playTone(1319, 0.18, { type: 'triangle', gain: 0.08, delay: 0.07 });
+      break;
+    case 'pet':
+      playTone(660, 0.08, { type: 'sine', gain: 0.07, slideTo: 880 });
+      playTone(990, 0.12, { type: 'triangle', gain: 0.07, delay: 0.08 });
+      break;
+    case 'evolve':
+    case 'victory':
+      [523, 659, 784, 1046, 1319].forEach((n, idx) => {
+        playTone(n, idx === 4 ? 0.32 : 0.11, { type: 'triangle', gain: 0.08, delay: idx * 0.09 });
+      });
+      break;
+    case 'ultimate':
+      [440, 554, 659, 880, 1108, 1319].forEach((n, idx) => {
+        playTone(n, 0.14, { type: 'square', gain: 0.05, delay: idx * 0.055 });
+      });
+      break;
+    default:
+      playTone(520, 0.06, { type: 'triangle', gain: 0.05 });
+  }
+}
+
+class CozyBgmPlayer {
+  constructor() {
+    this.timer = null;
+    this.playing = false;
+    this.step = 0;
+    // Warm C-major pentatonic RPG melody
+    this.notes = [523, 659, 784, 659, 880, 784, 659, 587, 523, 587, 659, 784, 659, 587, 523, 392];
+  }
+
+  start() {
+    if (this.playing) return;
+    const ctx = getCtx();
+    if (!ctx) return;
+    this.playing = true;
+    this.step = 0;
+    this.timer = setInterval(() => {
+      if (!this.playing) return;
+      const freq = this.notes[this.step % this.notes.length];
+      const bass = this.step % 4 === 0 ? freq / 2 : null;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.025, now + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.34);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.36);
+
+      if (bass) {
+        const bOsc = ctx.createOscillator();
+        const bGain = ctx.createGain();
+        bOsc.type = 'sine';
+        bOsc.frequency.setValueAtTime(bass, now);
+        bGain.gain.setValueAtTime(0.0001, now);
+        bGain.gain.linearRampToValueAtTime(0.022, now + 0.04);
+        bGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.55);
+        bOsc.connect(bGain);
+        bGain.connect(ctx.destination);
+        bOsc.start(now);
+        bOsc.stop(now + 0.58);
+      }
+      this.step += 1;
+    }, 420);
+  }
+
+  stop() {
+    this.playing = false;
+    if (this.timer) {
+      clearInterval(this.timer);
+      this.timer = null;
+    }
+  }
+}
+
+export const bgmPlayer = new CozyBgmPlayer();
