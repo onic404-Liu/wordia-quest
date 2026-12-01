@@ -278,6 +278,7 @@ export default function AdventureScreen({
 
   // Main 16-bit Pixel World Render & Movement Loop (480x224) — decoupled from modal/save churn!
   useEffect(() => {
+    if (interiorType) return undefined;
     const canvas = canvasRef.current;
     if (!canvas || !manifest?._images) return;
     const ctx = canvas.getContext('2d');
@@ -356,7 +357,7 @@ export default function AdventureScreen({
         ctx.drawImage(bgImg, bgOffset, 0, CANVAS_W, CANVAS_H, 0, 0, CANVAS_W, CANVAS_H);
       }
 
-      // --- LAYER 2: Road & Roadside Foliage ---
+      // --- LAYER 2: 16-bit Cobblestone Road & Tufted Wildflower Verge ---
       ctx.fillStyle = 'rgba(43, 27, 36, 0.25)';
       ctx.fillRect(0, ROAD_Y - 12, CANVAS_W, 2);
       ctx.fillStyle = chapter.grassColor;
@@ -369,13 +370,34 @@ export default function AdventureScreen({
       const startTile = Math.floor(camX / 24) * 24;
       for (let wx = startTile; wx < camX + CANVAS_W + 24; wx += 24) {
         const sx = Math.floor(wx - camX);
-        ctx.fillStyle = 'rgba(255, 248, 235, 0.22)';
-        ctx.fillRect(sx + 4, ROAD_Y + 4, 10, 4);
-        ctx.fillStyle = 'rgba(43, 27, 36, 0.16)';
-        ctx.fillRect(sx + 14, ROAD_Y + 14, 8, 3);
-        if ((wx / 24) % 2 === 0) {
-          ctx.fillStyle = '#fff5dc';
+        const tileIdx = Math.abs(Math.floor(wx / 24));
+        // Rounded cobblestone stepping stones with warm dark bottom edge
+        ctx.fillStyle = 'rgba(43, 27, 36, 0.28)';
+        ctx.fillRect(sx + 3, ROAD_Y + 7, 11, 5);
+        ctx.fillStyle = 'rgba(255, 245, 224, 0.34)';
+        ctx.fillRect(sx + 3, ROAD_Y + 5, 10, 5);
+        ctx.fillStyle = 'rgba(232, 217, 197, 0.24)';
+        ctx.fillRect(sx + 4, ROAD_Y + 6, 6, 2);
+        if (tileIdx % 2 === 1) {
+          ctx.fillStyle = 'rgba(43, 27, 36, 0.22)';
+          ctx.fillRect(sx + 15, ROAD_Y + 18, 9, 4);
+          ctx.fillStyle = 'rgba(255, 245, 224, 0.24)';
+          ctx.fillRect(sx + 15, ROAD_Y + 16, 8, 4);
+        } else {
+          ctx.fillStyle = 'rgba(43, 27, 36, 0.22)';
+          ctx.fillRect(sx + 6, ROAD_Y + 23, 5, 3);
+        }
+        // Tufted grass blades overhanging road border + tiny wildflowers
+        ctx.fillStyle = chapter.grassColor;
+        ctx.fillRect(sx + 2, ROAD_Y - 4, 4, 3);
+        ctx.fillRect(sx + 14, ROAD_Y - 4, 3, 2);
+        if (tileIdx % 2 === 0) {
+          ctx.fillStyle = '#2b1b24';
+          ctx.fillRect(sx + 8, ROAD_Y - 9, 5, 5);
+          ctx.fillStyle = tileIdx % 4 === 0 ? '#fff5dc' : '#ffa2b2';
           ctx.fillRect(sx + 9, ROAD_Y - 8, 3, 3);
+          ctx.fillStyle = '#ffd269';
+          ctx.fillRect(sx + 10, ROAD_Y - 7, 1, 1);
         }
       }
 
@@ -384,43 +406,51 @@ export default function AdventureScreen({
         ctx.fillRect(Math.floor(sx - w / 2), y - 2, w, 4);
       };
 
-      // --- LAYER 3: Buildings, Props, NPC, Monsters, Boss ---
+      // --- LAYER 3: Integrated Scene Markers, NPC, Chest, Monsters, Boss ---
       for (const nd of curNodes) {
         const sx = Math.floor(nd.x - camX);
-        if (sx < -80 || sx > CANVAS_W + 80) continue;
+        if (sx < -90 || sx > CANVAS_W + 90) continue;
 
         if (nd.kind === 'rest') {
-          const house = manifest._images[manifest.props.rest_house.sheet];
-          drawShadow(sx, ROAD_Y + 4, 44);
-          if (house) {
-            ctx.drawImage(house, 0, 0, 56, 56, sx - 28, ROAD_Y + 4 - 52, 56, 56);
+          const signInfo = manifest.props.rest_signpost || manifest.props.rest_house;
+          const signImg = signInfo ? manifest._images[signInfo.sheet] : null;
+          const sw = signInfo?.frameW || 40;
+          const sh = signInfo?.frameH || 48;
+          const sFr = curSave.reduceMotion ? 0 : Math.floor(t * 4) % (signInfo?.frames || 4);
+          drawShadow(sx, ROAD_Y + 3, 26);
+          if (!curSave.reduceMotion) {
+            const pulse = 0.14 + Math.sin(t * 3.5) * 0.05;
+            ctx.fillStyle = `rgba(255, 226, 128, ${pulse})`;
+            ctx.fillRect(sx - 18, ROAD_Y - 34, 14, 14);
           }
-          for (let i = 0; i < 3; i += 1) {
-            const ph = (t * 0.65 + i * 0.33) % 1;
-            ctx.fillStyle = `rgba(255, 248, 235, ${(1 - ph) * 0.85})`;
-            ctx.fillRect(
-              Math.floor(sx + 12 + Math.sin(ph * 6) * 3),
-              Math.floor(ROAD_Y - 50 - ph * 22),
-              5,
-              4
-            );
+          if (signImg) {
+            ctx.drawImage(signImg, sFr * sw, 0, sw, sh, sx - Math.floor(sw / 2), ROAD_Y + 3 - sh + 2, sw, sh);
           }
         } else if (nd.kind === 'shop') {
-          const stall = manifest._images[manifest.props.shop_stall.sheet];
-          drawShadow(sx, ROAD_Y + 4, 40);
-          if (stall) {
-            ctx.drawImage(stall, 0, 0, 48, 48, sx - 24, ROAD_Y + 4 - 44, 48, 48);
+          const rackInfo = manifest.props.wardrobe_rack || manifest.props.shop_stall;
+          const rackImg = rackInfo ? manifest._images[rackInfo.sheet] : null;
+          const rw = rackInfo?.frameW || 48;
+          const rh = rackInfo?.frameH || 48;
+          const rFr = curSave.reduceMotion ? 0 : Math.floor(t * 4) % (rackInfo?.frames || 4);
+          drawShadow(sx, ROAD_Y + 3, 38);
+          if (rackImg) {
+            ctx.drawImage(rackImg, rFr * rw, 0, rw, rh, sx - Math.floor(rw / 2), ROAD_Y + 3 - rh + 2, rw, rh);
           }
         } else if (nd.kind === 'npc') {
           const npcInfo = manifest.npcs[nd.id];
           const npcImg = npcInfo ? manifest._images[npcInfo.sheet] : null;
+          const nw = npcInfo?.frameW || 48;
+          const nh = npcInfo?.frameH || 48;
           const fr = curSave.reduceMotion ? 0 : Math.floor(t * 3) % 4;
-          drawShadow(sx, FOOT_Y, 20);
+          drawShadow(sx, FOOT_Y, 26);
           if (npcImg) {
-            ctx.drawImage(npcImg, fr * 32, 0, 32, 32, sx - 16, FOOT_Y - 29, 32, 32);
+            ctx.drawImage(npcImg, fr * nw, 0, nw, nh, sx - Math.floor(nw / 2), FOOT_Y - 45, nw, nh);
           }
         } else if (nd.kind === 'chest') {
-          const chImg = manifest._images[manifest.props.chest.sheet];
+          const chInfo = manifest.props.chest;
+          const chImg = chInfo ? manifest._images[chInfo.sheet] : null;
+          const cw = chInfo?.frameW || 32;
+          const ch = chInfo?.frameH || 32;
           const fr = nd.opened
             ? curSave.reduceMotion
               ? 2
@@ -428,31 +458,38 @@ export default function AdventureScreen({
             : curSave.reduceMotion
               ? 0
               : Math.floor(t * 2.5) % 2;
-          drawShadow(sx, FOOT_Y, 20);
+          drawShadow(sx, FOOT_Y, 24);
           if (chImg) {
-            ctx.drawImage(chImg, fr * 24, 0, 24, 24, sx - 12, FOOT_Y - 21, 24, 24);
+            ctx.drawImage(chImg, fr * cw, 0, cw, ch, sx - Math.floor(cw / 2), FOOT_Y - 30, cw, ch);
           }
         } else if (nd.kind === 'monster') {
           const mInfo = manifest.monsters[nd.enemy.spriteId];
           const mImg = mInfo ? manifest._images[mInfo.sheet] : null;
+          const mw = mInfo?.frameW || 48;
+          const mh = mInfo?.frameH || 48;
           if (!nd.defeated && mImg) {
             const patrolX = sx + (curSave.reduceMotion ? 0 : Math.round(Math.sin(t * 1.4 + nd.x) * 14));
             const fr = curSave.reduceMotion ? 0 : Math.floor(t * 4) % 4;
-            drawShadow(patrolX, FOOT_Y, 22);
-            ctx.drawImage(mImg, fr * 32, 0, 32, 32, patrolX - 16, FOOT_Y - 27, 32, 32);
+            drawShadow(patrolX, FOOT_Y, 26);
+            ctx.drawImage(mImg, fr * mw, 0, mw, mh, patrolX - Math.floor(mw / 2), FOOT_Y - 44, mw, mh);
           }
         } else if (nd.kind === 'boss') {
-          const gateImg = manifest._images[manifest.props.boss_gate.sheet];
+          const gateInfo = manifest.props.boss_gate;
+          const gateImg = gateInfo ? manifest._images[gateInfo.sheet] : null;
+          const gw = gateInfo?.frameW || 64;
+          const gh = gateInfo?.frameH || 72;
           const gateFr = curSave.reduceMotion ? 0 : Math.floor(t * 2) % 2;
           if (gateImg) {
-            ctx.drawImage(gateImg, gateFr * 48, 0, 48, 56, sx + 10, ROAD_Y + 4 - 52, 48, 56);
+            ctx.drawImage(gateImg, gateFr * gw, 0, gw, gh, sx + 8, ROAD_Y + 4 - gh + 2, gw, gh);
           }
           const bInfo = manifest.monsters[nd.enemy.spriteId];
           const bImg = bInfo ? manifest._images[bInfo.sheet] : null;
+          const bw = bInfo?.frameW || 64;
+          const bh = bInfo?.frameH || 64;
           if (!nd.defeated && bImg) {
             const fr = curSave.reduceMotion ? 0 : Math.floor(t * 4) % 4;
-            drawShadow(sx + 4, FOOT_Y, 34);
-            ctx.drawImage(bImg, fr * 48, 0, 48, 48, sx - 20, FOOT_Y - 43, 48, 48);
+            drawShadow(sx + 2, FOOT_Y, 40);
+            ctx.drawImage(bImg, fr * bw, 0, bw, bh, sx - Math.floor(bw / 2), FOOT_Y - 60, bw, bh);
           }
         }
       }
@@ -463,34 +500,38 @@ export default function AdventureScreen({
       const curPetStage = getPetStage(curSave.pets?.[curPetId]?.xp || 0);
       const petInfo = manifest.pets[curPetId];
       const petImg = petInfo ? manifest._images[petInfo[`s${curPetStage}`]] : null;
+      const pw = petInfo?.frameW || 32;
+      const ph = petInfo?.frameH || 32;
       if (petImg) {
         const pFr = curSave.reduceMotion ? 0 : Math.floor(t * 5) % 4;
         const hopY = curSave.reduceMotion ? 0 : Math.round(Math.abs(Math.sin(t * 4)) * -2);
-        drawShadow(petSx, FOOT_Y, 16);
+        drawShadow(petSx, FOOT_Y, 18);
         ctx.save();
         if (facingRef.current === -1) {
-          ctx.translate(petSx + 12, FOOT_Y - 20 + hopY);
+          ctx.translate(petSx + Math.floor(pw / 2), FOOT_Y - 29 + hopY);
           ctx.scale(-1, 1);
-          ctx.drawImage(petImg, pFr * 24, 0, 24, 24, 0, 0, 24, 24);
+          ctx.drawImage(petImg, pFr * pw, 0, pw, ph, 0, 0, pw, ph);
         } else {
-          ctx.drawImage(petImg, pFr * 24, 0, 24, 24, petSx - 12, FOOT_Y - 20 + hopY, 24, 24);
+          ctx.drawImage(petImg, pFr * pw, 0, pw, ph, petSx - Math.floor(pw / 2), FOOT_Y - 29 + hopY, pw, ph);
         }
         ctx.restore();
       }
 
       const heroSx = Math.floor(heroXRef.current - camX);
+      const hw = manifest.hero.frameW || 48;
+      const hh = manifest.hero.frameH || 48;
       const heroPose = moving ? manifest.hero.poses.walk : manifest.hero.poses.idle;
       const heroFr = curSave.reduceMotion
         ? heroPose[0]
         : heroPose[Math.floor(t * (moving ? 8 : 4)) % heroPose.length];
 
-      drawShadow(heroSx, FOOT_Y, 20);
+      drawShadow(heroSx, FOOT_Y, 26);
       ctx.save();
       if (facingRef.current === -1) {
-        ctx.translate(heroSx + 16, FOOT_Y - 27);
+        ctx.translate(heroSx + Math.floor(hw / 2), FOOT_Y - 45);
         ctx.scale(-1, 1);
       } else {
-        ctx.translate(heroSx - 16, FOOT_Y - 27);
+        ctx.translate(heroSx - Math.floor(hw / 2), FOOT_Y - 45);
       }
       const layers = [
         manifest.hero.body,
@@ -502,7 +543,7 @@ export default function AdventureScreen({
       for (const src of layers) {
         const lImg = src ? manifest._images[src] : null;
         if (lImg) {
-          ctx.drawImage(lImg, heroFr * 32, 0, 32, 32, 0, 0, 32, 32);
+          ctx.drawImage(lImg, heroFr * hw, 0, hw, hh, 0, 0, hw, hh);
         }
       }
       ctx.restore();
@@ -533,7 +574,7 @@ export default function AdventureScreen({
 
     rafId = requestAnimationFrame(frameLoop);
     return () => cancelAnimationFrame(rafId);
-  }, [manifest, chapter, save.reduceMotion]);
+  }, [manifest, chapter, save.reduceMotion, interiorType]);
 
   const handleCanvasClick = (e) => {
     unlockAudio();

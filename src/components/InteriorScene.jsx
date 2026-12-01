@@ -317,6 +317,8 @@ export default function InteriorScene({
 
     const drawHeroAt = (hx, hy, poseKey, flip, alpha = 1) => {
       const heroFrames = manifest.hero?.poses?.[poseKey] || manifest.hero?.poses?.idle || [0, 1, 2, 3];
+      const hw = manifest.hero?.frameW || 48;
+      const hh = manifest.hero?.frameH || 48;
       const t = save?.reduceMotion ? 0 : performance.now() / 1000;
       const fps = poseKey === 'walk' ? 8 : poseKey === 'attack' ? 9 : poseKey === 'rest' ? 2 : 4;
       const fr = save?.reduceMotion ? heroFrames[0] : heroFrames[Math.floor(t * fps) % heroFrames.length];
@@ -324,10 +326,10 @@ export default function InteriorScene({
       ctx.save();
       ctx.globalAlpha = alpha;
       if (flip) {
-        ctx.translate(Math.floor(hx + 16), Math.floor(hy - 27));
+        ctx.translate(Math.floor(hx + Math.floor(hw / 2)), Math.floor(hy - 45));
         ctx.scale(-1, 1);
       } else {
-        ctx.translate(Math.floor(hx - 16), Math.floor(hy - 27));
+        ctx.translate(Math.floor(hx - Math.floor(hw / 2)), Math.floor(hy - 45));
       }
       const layers = [
         manifest.hero?.body,
@@ -339,7 +341,7 @@ export default function InteriorScene({
       for (const src of layers) {
         const img = src ? manifest._images[src] : null;
         if (img) {
-          ctx.drawImage(img, fr * 32, 0, 32, 32, 0, 0, 32, 32);
+          ctx.drawImage(img, fr * hw, 0, hw, hh, 0, 0, hw, hh);
         }
       }
       ctx.restore();
@@ -428,7 +430,7 @@ export default function InteriorScene({
           ctx.fillRect(wx, 58 + (Math.floor(t * 4) % 16), 2, 2);
         }
       } else if (type === 'wardrobe') {
-        // Full-length mirror reflection inside (x=216..264, y=56..148)
+        // Full-length mirror reflection inside (x=214..266, y=58..146)
         const mirrorPose =
           heroPoseOverrideRef.current.until > now && heroPoseOverrideRef.current.pose
             ? heroPoseOverrideRef.current.pose
@@ -437,9 +439,9 @@ export default function InteriorScene({
               : MIRROR_POSES[mirrorPoseIdxRef.current];
         ctx.save();
         ctx.beginPath();
-        ctx.rect(218, 58, 44, 88);
+        ctx.rect(214, 58, 52, 88);
         ctx.clip();
-        drawHeroAt(240, 128, mirrorPose, facingRef.current === 1, 0.42);
+        drawHeroAt(240, 140, mirrorPose, facingRef.current === 1, 0.42);
         ctx.restore();
 
         // Gentle sparkle on mirror glass
@@ -483,22 +485,24 @@ export default function InteriorScene({
         for (const p of PETS) {
           const pInfo = manifest.pets?.[p.id];
           if (!pInfo) continue;
+          const pw = pInfo.frameW || 32;
+          const ph = pInfo.frameH || 32;
           const pState = save?.pets?.[p.id];
           const unlocked = Boolean(pState?.unlocked);
           const isSelected = currentSelectedPet === p.id;
 
           if (!unlocked) {
-            const ex = 62 + eggSlot * 22;
+            const ex = 56 + eggSlot * 24;
             const ey = 172;
             eggSlot += 1;
             const eggImg = manifest._images[pInfo.egg];
             const eFr = save?.reduceMotion ? 0 : Math.floor(t * 3 + eggSlot) % 4;
             if (isSelected) {
               ctx.fillStyle = 'rgba(255, 214, 72, 0.5)';
-              ctx.fillRect(ex - 11, ey - 3, 22, 5);
+              ctx.fillRect(ex - 13, ey - 3, 26, 5);
             }
             if (eggImg) {
-              ctx.drawImage(eggImg, eFr * 24, 0, 24, 24, ex - 12, ey - 20, 24, 24);
+              ctx.drawImage(eggImg, eFr * pw, 0, pw, ph, ex - Math.floor(pw / 2), ey - 29, pw, ph);
             }
           } else {
             const st = getPetStage(pState.xp || 0);
@@ -516,20 +520,20 @@ export default function InteriorScene({
               ? poseArr[0]
               : poseArr[Math.floor(t * (isCheering ? 6 : 4) + petSlot) % poseArr.length];
 
-            drawShadow(px, py, 16);
+            drawShadow(px, py, 18);
             if (isSelected) {
               ctx.fillStyle = 'rgba(255, 214, 72, 0.55)';
-              ctx.fillRect(px - 10, py - 2, 20, 3);
+              ctx.fillRect(px - 11, py - 2, 22, 3);
             }
             if (pImg) {
               ctx.save();
               const faceLeft = Math.cos(t * 1.1 + petSlot * 1.7) < 0;
               if (faceLeft && !save?.reduceMotion) {
-                ctx.translate(px + 12, py - 20);
+                ctx.translate(px + Math.floor(pw / 2), py - 29);
                 ctx.scale(-1, 1);
-                ctx.drawImage(pImg, pFr * 24, 0, 24, 24, 0, 0, 24, 24);
+                ctx.drawImage(pImg, pFr * pw, 0, pw, ph, 0, 0, pw, ph);
               } else {
-                ctx.drawImage(pImg, pFr * 24, 0, 24, 24, px - 12, py - 20, 24, 24);
+                ctx.drawImage(pImg, pFr * pw, 0, pw, ph, px - Math.floor(pw / 2), py - 29, pw, ph);
               }
               ctx.restore();
             }
@@ -538,9 +542,9 @@ export default function InteriorScene({
             if (activePetId === p.id) {
               const bobS = save?.reduceMotion ? 0 : Math.round(Math.sin(t * 4) * 2);
               ctx.fillStyle = '#2b1b24';
-              ctx.fillRect(px - 3, py - 28 + bobS, 6, 6);
+              ctx.fillRect(px - 3, py - 35 + bobS, 6, 6);
               ctx.fillStyle = '#ffd269';
-              ctx.fillRect(px - 2, py - 27 + bobS, 4, 4);
+              ctx.fillRect(px - 2, py - 34 + bobS, 4, 4);
             }
           }
         }
@@ -577,17 +581,19 @@ export default function InteriorScene({
       if (type !== 'pets') {
         const petInfo = manifest.pets?.[activePetId];
         const petImg = petInfo ? manifest._images[petInfo[`s${activePetStage}`]] : null;
+        const pw = petInfo?.frameW || 32;
+        const ph = petInfo?.frameH || 32;
         if (petImg) {
           const pFr = save?.reduceMotion ? 0 : Math.floor(t * 5) % 4;
           const hop = save?.reduceMotion ? 0 : Math.round(Math.abs(Math.sin(t * 4)) * -2);
-          drawShadow(petXRef.current, FLOOR_Y, 16);
+          drawShadow(petXRef.current, FLOOR_Y, 18);
           ctx.save();
           if (facingRef.current === -1) {
-            ctx.translate(Math.floor(petXRef.current + 12), FLOOR_Y - 20 + hop);
+            ctx.translate(Math.floor(petXRef.current + Math.floor(pw / 2)), FLOOR_Y - 29 + hop);
             ctx.scale(-1, 1);
-            ctx.drawImage(petImg, pFr * 24, 0, 24, 24, 0, 0, 24, 24);
+            ctx.drawImage(petImg, pFr * pw, 0, pw, ph, 0, 0, pw, ph);
           } else {
-            ctx.drawImage(petImg, pFr * 24, 0, 24, 24, Math.floor(petXRef.current - 12), FLOOR_Y - 20 + hop, 24, 24);
+            ctx.drawImage(petImg, pFr * pw, 0, pw, ph, Math.floor(petXRef.current - Math.floor(pw / 2)), FLOOR_Y - 29 + hop, pw, ph);
           }
           ctx.restore();
         }
@@ -606,7 +612,7 @@ export default function InteriorScene({
       const heroDrawY = activePose === 'rest' ? FLOOR_Y - 26 : FLOOR_Y;
       const heroDrawX = activePose === 'rest' ? 84 : heroXRef.current;
       if (activePose !== 'rest') {
-        drawShadow(heroDrawX, FLOOR_Y, 20);
+        drawShadow(heroDrawX, FLOOR_Y, 26);
       }
       drawHeroAt(heroDrawX, heroDrawY, activePose, facingRef.current === -1, 1);
 

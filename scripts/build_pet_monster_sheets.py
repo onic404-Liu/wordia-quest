@@ -533,7 +533,12 @@ def build_props():
         px_rect(gd, 22, 7, 4, 4, PAL["y"])
         gate_frames.append(auto_outline(g))
     make_strip(gate_frames, 48, 56).save(os.path.join(props_dir, "boss_gate.png"), "PNG")
+    build_fx_only()
 
+
+def build_fx_only():
+    props_dir = os.path.join(SPRITES_DIR, "props")
+    ensure_dir(props_dir)
     # Legacy FX sheet: 6 cells of 32x32
     fx_frames = []
     for kind in range(6):

@@ -334,8 +334,8 @@ def build_manifest(ui_coords: dict, word_coords: dict):
             "pet_greenhouse": "/assets/interiors/pet_greenhouse.png",
         },
         "hero": {
-            "frameW": 32,
-            "frameH": 32,
+            "frameW": 48,
+            "frameH": 48,
             "poses": {
                 "idle": [0, 1, 2, 3],
                 "idle_alt": [4, 5, 6, 7],
@@ -363,8 +363,8 @@ def build_manifest(ui_coords: dict, word_coords: dict):
                 "s1": f"/assets/sprites/pets/{pid}_s1.png",
                 "s2": f"/assets/sprites/pets/{pid}_s2.png",
                 "s3": f"/assets/sprites/pets/{pid}_s3.png",
-                "frameW": 24,
-                "frameH": 24,
+                "frameW": 32,
+                "frameH": 32,
                 "frames": 12,
                 "eggFrames": 8,
                 "poses": {
@@ -382,8 +382,8 @@ def build_manifest(ui_coords: dict, word_coords: dict):
         "monsters": {
             mid: {
                 "sheet": f"/assets/sprites/monsters/{mid}.png",
-                "frameW": 48 if mid in ("slime_king", "bear_king", "chalk_boss", "clock_guard", "lord_mute") else 32,
-                "frameH": 48 if mid in ("slime_king", "bear_king", "chalk_boss", "clock_guard", "lord_mute") else 32,
+                "frameW": 64 if mid in ("slime_king", "bear_king", "chalk_boss", "clock_guard", "lord_mute") else 48,
+                "frameH": 64 if mid in ("slime_king", "bear_king", "chalk_boss", "clock_guard", "lord_mute") else 48,
                 "poses": {
                     "idle": [0, 1, 2, 3],
                     "windup": [4, 5],
@@ -400,18 +400,20 @@ def build_manifest(ui_coords: dict, word_coords: dict):
         "npcs": {
             nid: {
                 "sheet": f"/assets/sprites/npcs/{nid}.png",
-                "frameW": 32,
-                "frameH": 32,
+                "frameW": 48,
+                "frameH": 48,
                 "frames": 6,
                 "poses": {"idle": [0, 1, 2, 3], "talk": [4, 5]},
             }
             for nid in ["granny_pip", "ranger_leo", "miss_lily", "grandpa_clock", "light_owl"]
         },
         "props": {
-            "chest": {"sheet": "/assets/sprites/props/chest.png", "frameW": 24, "frameH": 24, "frames": 4},
-            "rest_house": {"sheet": "/assets/sprites/props/rest_house.png", "frameW": 56, "frameH": 56, "frames": 1},
+            "chest": {"sheet": "/assets/sprites/props/chest.png", "frameW": 32, "frameH": 32, "frames": 4},
+            "rest_signpost": {"sheet": "/assets/sprites/props/rest_signpost.png", "frameW": 40, "frameH": 48, "frames": 4},
+            "wardrobe_rack": {"sheet": "/assets/sprites/props/wardrobe_rack.png", "frameW": 48, "frameH": 48, "frames": 4},
+            "rest_house": {"sheet": "/assets/sprites/props/rest_house.png", "frameW": 40, "frameH": 48, "frames": 1},
             "shop_stall": {"sheet": "/assets/sprites/props/shop_stall.png", "frameW": 48, "frameH": 48, "frames": 1},
-            "boss_gate": {"sheet": "/assets/sprites/props/boss_gate.png", "frameW": 48, "frameH": 56, "frames": 2},
+            "boss_gate": {"sheet": "/assets/sprites/props/boss_gate.png", "frameW": 64, "frameH": 72, "frames": 2},
             "fx": {"sheet": "/assets/sprites/props/fx_sheet.png", "frameW": 32, "frameH": 32, "frames": 6},
             "fxAnim": {
                 "sheet": "/assets/sprites/props/fx_anim_sheet.png",

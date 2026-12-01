@@ -241,9 +241,11 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
       }
 
       // 2. Pet Sprite (12-frame sheet: idle, cheer, skill)
-      const petX = 52;
+      const petX = 46;
       const petInfo = manifest.pets[activePet.id];
       const petImg = petInfo ? manifest._images[petInfo[`s${petStage}`]] : null;
+      const pw = petInfo?.frameW || 32;
+      const ph = petInfo?.frameH || 32;
       if (petImg) {
         let petPose = 'idle';
         if (anim.active && anim.kind === 'pet') petPose = 'skill';
@@ -253,12 +255,14 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
         const pFrames = petInfo.poses?.[petPose] || [0, 1, 2, 3];
         const pFr = rm ? pFrames[0] : pFrames[Math.floor(t * 6) % pFrames.length];
         const hopY = rm ? 0 : Math.round(Math.abs(Math.sin(t * 3.5)) * -2);
-        drawShadow(petX, BATTLE_FOOT_Y, 16);
-        ctx.drawImage(petImg, pFr * 24, 0, 24, 24, petX - 12, BATTLE_FOOT_Y - 20 + hopY, 24, 24);
+        drawShadow(petX, BATTLE_FOOT_Y, 20);
+        ctx.drawImage(petImg, pFr * pw, 0, pw, ph, petX - Math.floor(pw / 2), BATTLE_FOOT_Y - 29 + hopY, pw, ph);
       }
 
       // 3. Hero Sprite (grounded at BATTLE_FOOT_Y)
-      const heroX = 96 + heroDx;
+      const heroX = 102 + heroDx;
+      const hw = manifest.hero.frameW || 48;
+      const hh = manifest.hero.frameH || 48;
       const heroFrames = manifest.hero.poses[heroPoseKey] || [0, 1, 2, 3];
       let heroFr = heroFrames[0];
       if (!rm) {
@@ -267,7 +271,7 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
             ? heroFrames[Math.min(heroFrames.length - 1, Math.floor((elapsed / 320) * heroFrames.length))]
             : heroFrames[Math.floor(t * (heroPoseKey === 'happy' ? 6 : 4)) % heroFrames.length];
       }
-      drawShadow(heroX, BATTLE_FOOT_Y, 22);
+      drawShadow(heroX, BATTLE_FOOT_Y, 26);
       const layers = [
         manifest.hero.body,
         manifest.hero.layers[save.equipped?.style],
@@ -278,25 +282,25 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
       for (const src of layers) {
         const lImg = src ? manifest._images[src] : null;
         if (lImg) {
-          ctx.drawImage(lImg, heroFr * 32, 0, 32, 32, heroX - 16, BATTLE_FOOT_Y - 27, 32, 32);
+          ctx.drawImage(lImg, heroFr * hw, 0, hw, hh, heroX - Math.floor(hw / 2), BATTLE_FOOT_Y - 45, hw, hh);
         }
       }
 
       // 4. Monster / Boss Sprite
-      const enemyX = 266 + enemyDx;
+      const enemyX = (enemy.isBoss ? 272 : 266) + enemyDx;
       const mInfo = manifest.monsters[enemy.spriteId];
       const mImg = mInfo ? manifest._images[mInfo.sheet] : null;
       if (mImg && (enemyHpRef.current > 0 || anim.active)) {
-        const fw = mInfo.frameW || (enemy.isBoss ? 48 : 32);
-        const fh = mInfo.frameH || (enemy.isBoss ? 48 : 32);
-        const footRow = enemy.isBoss ? 43 : 27;
+        const fw = mInfo.frameW || (enemy.isBoss ? 64 : 48);
+        const fh = mInfo.frameH || (enemy.isBoss ? 64 : 48);
+        const footRow = enemy.isBoss ? 60 : 44;
         const mFrames = mInfo.poses[enemyPoseKey] || [0, 1, 2, 3];
         const mFr = rm
           ? mFrames[0]
           : mFrames[Math.floor(t * (enemyPoseKey === 'idle' ? 4 : 8)) % mFrames.length];
         ctx.save();
         ctx.globalAlpha = enemyAlpha;
-        drawShadow(enemyX, BATTLE_FOOT_Y, enemy.isBoss ? 36 : 24);
+        drawShadow(enemyX, BATTLE_FOOT_Y, enemy.isBoss ? 44 : 28);
         ctx.drawImage(
           mImg,
           mFr * fw,
@@ -322,17 +326,17 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
         if (isCast && (anim.kind === 'player' || anim.kind === 'ultimate') && fxAnimImg) {
           const chFrames = fxAnimInfo.poses?.charge || [0, 1, 2];
           const cf = chFrames[Math.floor(elapsed / 95) % chFrames.length];
-          ctx.drawImage(fxAnimImg, cf * 32, 0, 32, 32, heroX - 2, BATTLE_FOOT_Y - 30, 32, 32);
+          ctx.drawImage(fxAnimImg, cf * 32, 0, 32, 32, heroX - 2, BATTLE_FOOT_Y - 34, 32, 32);
         }
 
         // Flying Projectile
         if (isFly && anim.kind !== 'heal' && anim.kind !== 'purify') {
           const p = Math.max(0, Math.min(1, (elapsed - 320) / (anim.impactMs - 320)));
           const fromHero = anim.kind !== 'enemy';
-          const startX = anim.kind === 'pet' ? petX + 12 : fromHero ? 114 : 248;
-          const endX = fromHero ? 256 : 102;
+          const startX = anim.kind === 'pet' ? petX + 12 : fromHero ? heroX + 16 : enemyX - 18;
+          const endX = fromHero ? enemyX - 12 : heroX + 6;
           const curX = Math.floor(startX + (endX - startX) * p);
-          let arcY = Math.floor(BATTLE_FOOT_Y - 18 - Math.sin(p * Math.PI) * 18);
+          let arcY = Math.floor(BATTLE_FOOT_Y - 24 - Math.sin(p * Math.PI) * 18);
 
           if (anim.kind === 'enemy' && enemy.isBoss) {
             if (enemy.spriteId === 'bear_king') {

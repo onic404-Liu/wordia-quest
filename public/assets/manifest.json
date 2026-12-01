@@ -16,8 +16,8 @@
     "pet_greenhouse": "/assets/interiors/pet_greenhouse.png"
   },
   "hero": {
-    "frameW": 32,
-    "frameH": 32,
+    "frameW": 48,
+    "frameH": 48,
     "poses": {
       "idle": [
         0,
@@ -97,8 +97,8 @@
       "s1": "/assets/sprites/pets/pip_s1.png",
       "s2": "/assets/sprites/pets/pip_s2.png",
       "s3": "/assets/sprites/pets/pip_s3.png",
-      "frameW": 24,
-      "frameH": 24,
+      "frameW": 32,
+      "frameH": 32,
       "frames": 12,
       "eggFrames": 8,
       "poses": {
@@ -141,8 +141,8 @@
       "s1": "/assets/sprites/pets/hooty_s1.png",
       "s2": "/assets/sprites/pets/hooty_s2.png",
       "s3": "/assets/sprites/pets/hooty_s3.png",
-      "frameW": 24,
-      "frameH": 24,
+      "frameW": 32,
+      "frameH": 32,
       "frames": 12,
       "eggFrames": 8,
       "poses": {
@@ -185,8 +185,8 @@
       "s1": "/assets/sprites/pets/puff_s1.png",
       "s2": "/assets/sprites/pets/puff_s2.png",
       "s3": "/assets/sprites/pets/puff_s3.png",
-      "frameW": 24,
-      "frameH": 24,
+      "frameW": 32,
+      "frameH": 32,
       "frames": 12,
       "eggFrames": 8,
       "poses": {
@@ -229,8 +229,8 @@
       "s1": "/assets/sprites/pets/ticky_s1.png",
       "s2": "/assets/sprites/pets/ticky_s2.png",
       "s3": "/assets/sprites/pets/ticky_s3.png",
-      "frameW": 24,
-      "frameH": 24,
+      "frameW": 32,
+      "frameH": 32,
       "frames": 12,
       "eggFrames": 8,
       "poses": {
@@ -273,8 +273,8 @@
       "s1": "/assets/sprites/pets/lumi_s1.png",
       "s2": "/assets/sprites/pets/lumi_s2.png",
       "s3": "/assets/sprites/pets/lumi_s3.png",
-      "frameW": 24,
-      "frameH": 24,
+      "frameW": 32,
+      "frameH": 32,
       "frames": 12,
       "eggFrames": 8,
       "poses": {
@@ -316,8 +316,8 @@
   "monsters": {
     "slime": {
       "sheet": "/assets/sprites/monsters/slime.png",
-      "frameW": 32,
-      "frameH": 32,
+      "frameW": 48,
+      "frameH": 48,
       "poses": {
         "idle": [
           0,
@@ -347,8 +347,8 @@
     },
     "mushroom": {
       "sheet": "/assets/sprites/monsters/mushroom.png",
-      "frameW": 32,
-      "frameH": 32,
+      "frameW": 48,
+      "frameH": 48,
       "poses": {
         "idle": [
           0,
@@ -378,8 +378,8 @@
     },
     "fox_imp": {
       "sheet": "/assets/sprites/monsters/fox_imp.png",
-      "frameW": 32,
-      "frameH": 32,
+      "frameW": 48,
+      "frameH": 48,
       "poses": {
         "idle": [
           0,
@@ -409,8 +409,8 @@
     },
     "eraser_bird": {
       "sheet": "/assets/sprites/monsters/eraser_bird.png",
-      "frameW": 32,
-      "frameH": 32,
+      "frameW": 48,
+      "frameH": 48,
       "poses": {
         "idle": [
           0,
@@ -440,8 +440,8 @@
     },
     "clock_bug": {
       "sheet": "/assets/sprites/monsters/clock_bug.png",
-      "frameW": 32,
-      "frameH": 32,
+      "frameW": 48,
+      "frameH": 48,
       "poses": {
         "idle": [
           0,
@@ -471,8 +471,8 @@
     },
     "shadow_beast": {
       "sheet": "/assets/sprites/monsters/shadow_beast.png",
-      "frameW": 32,
-      "frameH": 32,
+      "frameW": 48,
+      "frameH": 48,
       "poses": {
         "idle": [
           0,
@@ -502,8 +502,8 @@
     },
     "slime_king": {
       "sheet": "/assets/sprites/monsters/slime_king.png",
-      "frameW": 48,
-      "frameH": 48,
+      "frameW": 64,
+      "frameH": 64,
       "poses": {
         "idle": [
           0,
@@ -533,8 +533,8 @@
     },
     "bear_king": {
       "sheet": "/assets/sprites/monsters/bear_king.png",
-      "frameW": 48,
-      "frameH": 48,
+      "frameW": 64,
+      "frameH": 64,
       "poses": {
         "idle": [
           0,
@@ -564,8 +564,8 @@
     },
     "chalk_boss": {
       "sheet": "/assets/sprites/monsters/chalk_boss.png",
-      "frameW": 48,
-      "frameH": 48,
+      "frameW": 64,
+      "frameH": 64,
       "poses": {
         "idle": [
           0,
@@ -595,8 +595,8 @@
     },
     "clock_guard": {
       "sheet": "/assets/sprites/monsters/clock_guard.png",
-      "frameW": 48,
-      "frameH": 48,
+      "frameW": 64,
+      "frameH": 64,
       "poses": {
         "idle": [
           0,
@@ -626,8 +626,8 @@
     },
     "lord_mute": {
       "sheet": "/assets/sprites/monsters/lord_mute.png",
-      "frameW": 48,
-      "frameH": 48,
+      "frameW": 64,
+      "frameH": 64,
       "poses": {
         "idle": [
           0,
@@ -659,8 +659,8 @@
   "npcs": {
     "granny_pip": {
       "sheet": "/assets/sprites/npcs/granny_pip.png",
-      "frameW": 32,
-      "frameH": 32,
+      "frameW": 48,
+      "frameH": 48,
       "frames": 6,
       "poses": {
         "idle": [
@@ -677,8 +677,8 @@
     },
     "ranger_leo": {
       "sheet": "/assets/sprites/npcs/ranger_leo.png",
-      "frameW": 32,
-      "frameH": 32,
+      "frameW": 48,
+      "frameH": 48,
       "frames": 6,
       "poses": {
         "idle": [
@@ -695,8 +695,8 @@
     },
     "miss_lily": {
       "sheet": "/assets/sprites/npcs/miss_lily.png",
-      "frameW": 32,
-      "frameH": 32,
+      "frameW": 48,
+      "frameH": 48,
       "frames": 6,
       "poses": {
         "idle": [
@@ -713,8 +713,8 @@
     },
     "grandpa_clock": {
       "sheet": "/assets/sprites/npcs/grandpa_clock.png",
-      "frameW": 32,
-      "frameH": 32,
+      "frameW": 48,
+      "frameH": 48,
       "frames": 6,
       "poses": {
         "idle": [
@@ -731,8 +731,8 @@
     },
     "light_owl": {
       "sheet": "/assets/sprites/npcs/light_owl.png",
-      "frameW": 32,
-      "frameH": 32,
+      "frameW": 48,
+      "frameH": 48,
       "frames": 6,
       "poses": {
         "idle": [
@@ -751,14 +751,26 @@
   "props": {
     "chest": {
       "sheet": "/assets/sprites/props/chest.png",
-      "frameW": 24,
-      "frameH": 24,
+      "frameW": 32,
+      "frameH": 32,
+      "frames": 4
+    },
+    "rest_signpost": {
+      "sheet": "/assets/sprites/props/rest_signpost.png",
+      "frameW": 40,
+      "frameH": 48,
+      "frames": 4
+    },
+    "wardrobe_rack": {
+      "sheet": "/assets/sprites/props/wardrobe_rack.png",
+      "frameW": 48,
+      "frameH": 48,
       "frames": 4
     },
     "rest_house": {
       "sheet": "/assets/sprites/props/rest_house.png",
-      "frameW": 56,
-      "frameH": 56,
+      "frameW": 40,
+      "frameH": 48,
       "frames": 1
     },
     "shop_stall": {
@@ -769,8 +781,8 @@
     },
     "boss_gate": {
       "sheet": "/assets/sprites/props/boss_gate.png",
-      "frameW": 48,
-      "frameH": 56,
+      "frameW": 64,
+      "frameH": 72,
       "frames": 2
     },
     "fx": {
