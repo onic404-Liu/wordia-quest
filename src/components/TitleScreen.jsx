@@ -8,6 +8,7 @@ import {
 import { getPetStage } from '../data/itemsAndPets.js';
 import { playSfx, speakChinese, unlockAudio } from '../utils/audio.js';
 import { listSlotSummaries } from '../utils/storage.js';
+import { drawSunbeamsAndMotes } from '../utils/weatherParticles.js';
 import AccountSwitchModal from './AccountSwitchModal.jsx';
 
 export default function TitleScreen({
@@ -37,45 +38,47 @@ export default function TitleScreen({
   const hasProgress =
     save.defeatedNodes.length > 0 || save.collectedWords.length > 0 || save.level > 1;
 
-  // Live animated pixel title panorama canvas (480x160)
+  // Live animated 32-bit Hi-Bit title panorama canvas (960x320)
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !manifest?._images) return;
     const ctx = canvas.getContext('2d');
-    ctx.imageSmoothingEnabled = false;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     let rafId = 0;
     const start = performance.now();
 
-    const petals = Array.from({ length: 14 }, (_, i) => ({
-      x: (i * 39) % 480,
-      y: (i * 23) % 130,
-      sp: 12 + (i % 4) * 5,
+    const petals = Array.from({ length: 18 }, (_, i) => ({
+      x: (i * 79) % 960,
+      y: (i * 47) % 260,
+      sp: 22 + (i % 4) * 9,
+      col: i % 3 === 0 ? '#fff5dc' : '#ffa2b2',
     }));
 
     const render = (now) => {
       const t = save.reduceMotion ? 0 : (now - start) / 1000;
       const bg = manifest._images[manifest.backgrounds.orchard];
-      ctx.clearRect(0, 0, 480, 160);
+      ctx.clearRect(0, 0, 960, 320);
       if (bg) {
-        const pan = Math.floor((t * 14) % 160);
-        ctx.drawImage(bg, pan, 0, 480, 224, 0, 0, 480, 160);
+        const maxPan = Math.max(0, bg.width - 960);
+        const pan = maxPan > 0 ? Math.round(((Math.sin(t * 0.22) + 1) * 0.5) * maxPan) : 0;
+        const srcH = Math.min(bg.height, Math.round((960 / 3) * (bg.height / Math.max(bg.height, 320))) || bg.height);
+        // Frame the scenic cottages + orchard + cobblestone path cleanly into 960x320
+        const sy = bg.height > 360 ? Math.min(bg.height - 320, 108) : 0;
+        const sh = Math.min(320, bg.height - sy);
+        ctx.drawImage(bg, pan, sy, Math.min(960, bg.width), sh, 0, 0, 960, 320);
+        void srcH;
       }
 
-      // Chimney smoke pixels on left cottage area
-      for (let i = 0; i < 3; i += 1) {
-        const phase = (t * 0.8 + i * 0.33) % 1;
-        const sx = 96 + Math.sin(phase * 5) * 4;
-        const sy = 36 - phase * 24;
-        ctx.fillStyle = `rgba(255, 248, 235, ${(1 - phase) * 0.75})`;
-        ctx.fillRect(Math.floor(sx), Math.floor(sy), 6, 4);
-      }
+      // Dynamic golden morning God Rays & pollen motes
+      drawSunbeamsAndMotes(ctx, 960, 320, t, 0, 'orchard', save.reduceMotion);
 
-      // Floating orchard petals
-      ctx.fillStyle = '#ffa2b2';
+      // Floating orchard blossom petals
       for (const pt of petals) {
-        const px = Math.floor((pt.x + t * pt.sp) % 480);
-        const py = Math.floor((pt.y + t * 10 + Math.sin(t * 2 + pt.x) * 4) % 148);
-        ctx.fillRect(px, py, 3, 2);
+        const px = Math.floor((pt.x + t * pt.sp) % 960);
+        const py = Math.floor((pt.y + t * 18 + Math.sin(t * 2 + pt.x) * 8) % 296);
+        ctx.fillStyle = pt.col;
+        ctx.fillRect(px, py, 5, 3);
       }
 
       if (!save.reduceMotion) {
@@ -104,10 +107,10 @@ export default function TitleScreen({
         <div className="title-stage-wrap">
           <canvas
             ref={canvasRef}
-            width={480}
-            height={160}
-            className="title-stage-canvas pixel-art"
-            aria-label="果園新手村像素風景預覽"
+            width={960}
+            height={320}
+            className="title-stage-canvas hibit-canvas"
+            aria-label="果園新手村 32-bit Hi-Bit 風景預覽"
           />
           <div className="title-actors-overlay">
             <PetSpriteCanvas
@@ -127,7 +130,7 @@ export default function TitleScreen({
             <PixelIcon name="crown" size={28} />
             <div>
               <h1 className="title-main-h1">單字王國大冒險 2.0</h1>
-              <p className="title-sub-en">WORDIA QUEST : 16-BIT ENGLISH RPG</p>
+              <p className="title-sub-en">WORDIA QUEST : 32-BIT HI-BIT ENGLISH RPG</p>
             </div>
             <PixelIcon name="sparkle" size={28} />
           </div>

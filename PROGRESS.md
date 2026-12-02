@@ -20,7 +20,7 @@
   - UI SpriteCanvas 支援動態 Hi-Bit 解析度 (`144×144` / `96×96`) 且維持原 UI 版面尺寸
   - 新增 `drawSoftShadow`, `drawSceneHero`, `drawScenePet`, `drawSceneMonster`, `drawSceneNpc`, `drawSceneProp`
   - 新增 `drawSunbeamsAndMotes` 動態斜射丁達爾陽光束與微塵星芒粒子
-- [ ] **1.3 全域畫布樣式與標題畫面升級** (`src/styles/game.css`, `src/components/TitleScreen.jsx`)
+- [x] **1.3 全域畫布樣式與標題畫面升級** (`src/styles/game.css`, `src/components/TitleScreen.jsx`)
   - 升級標題畫布至 `960×320` 並疊加丁達爾晨曦光束與飄落花瓣
   - 更新 `.battle-bg-canvas` 比例至 `960 / 360` 與 `.map-thumb` 裁切適配
 - [ ] **1.4 冒險主畫面 `960×448` Hi-Bit 渲染升級** (`src/components/AdventureScreen.jsx`)

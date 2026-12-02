@@ -471,11 +471,15 @@
   background: #2b1b24;
 }
 
+.hibit-canvas {
+  image-rendering: auto;
+}
+
 .battle-bg-canvas {
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 360 / 132;
+  aspect-ratio: 960 / 360;
 }
 
 .battle-actors-layer {
@@ -1143,6 +1147,7 @@ dialog.story-dialog::backdrop {
   width: 100%;
   height: auto;
   aspect-ratio: 640 / 224;
+  object-fit: cover;
   border-bottom: 3px solid var(--ink);
 }
 
@@ -1213,8 +1218,8 @@ dialog.story-dialog::backdrop {
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 480 / 224;
-  image-rendering: pixelated;
+  aspect-ratio: 960 / 448;
+  image-rendering: auto;
   cursor: pointer;
 }
 
