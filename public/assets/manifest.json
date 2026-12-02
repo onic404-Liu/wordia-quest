@@ -16,8 +16,8 @@
     "pet_greenhouse": "/assets/interiors/pet_greenhouse.png"
   },
   "hero": {
-    "frameW": 32,
-    "frameH": 32,
+    "frameW": 144,
+    "frameH": 144,
     "poses": {
       "idle": [
         0,
@@ -89,7 +89,9 @@
       "weapon_quill": "/assets/sprites/hero/weapon_quill.png",
       "weapon_saber": "/assets/sprites/hero/weapon_saber.png",
       "weapon_ach_twin": "/assets/sprites/hero/weapon_ach_twin.png"
-    }
+    },
+    "footY": 130,
+    "hiBit": true
   },
   "pets": {
     "pip": {
@@ -97,8 +99,8 @@
       "s1": "/assets/sprites/pets/pip_s1.png",
       "s2": "/assets/sprites/pets/pip_s2.png",
       "s3": "/assets/sprites/pets/pip_s3.png",
-      "frameW": 24,
-      "frameH": 24,
+      "frameW": 96,
+      "frameH": 96,
       "frames": 12,
       "eggFrames": 8,
       "poses": {
@@ -134,7 +136,9 @@
           6,
           7
         ]
-      }
+      },
+      "footY": 86,
+      "hiBit": true
     },
     "hooty": {
       "egg": "/assets/sprites/pets/hooty_egg.png",
@@ -316,8 +320,8 @@
   "monsters": {
     "slime": {
       "sheet": "/assets/sprites/monsters/slime.png",
-      "frameW": 32,
-      "frameH": 32,
+      "frameW": 96,
+      "frameH": 96,
       "poses": {
         "idle": [
           0,
@@ -343,12 +347,14 @@
           12,
           13
         ]
-      }
+      },
+      "footY": 86,
+      "hiBit": true
     },
     "mushroom": {
       "sheet": "/assets/sprites/monsters/mushroom.png",
-      "frameW": 32,
-      "frameH": 32,
+      "frameW": 96,
+      "frameH": 96,
       "poses": {
         "idle": [
           0,
@@ -374,7 +380,9 @@
           12,
           13
         ]
-      }
+      },
+      "footY": 86,
+      "hiBit": true
     },
     "fox_imp": {
       "sheet": "/assets/sprites/monsters/fox_imp.png",
@@ -502,8 +510,8 @@
     },
     "slime_king": {
       "sheet": "/assets/sprites/monsters/slime_king.png",
-      "frameW": 48,
-      "frameH": 48,
+      "frameW": 144,
+      "frameH": 144,
       "poses": {
         "idle": [
           0,
@@ -529,7 +537,9 @@
           12,
           13
         ]
-      }
+      },
+      "footY": 132,
+      "hiBit": true
     },
     "bear_king": {
       "sheet": "/assets/sprites/monsters/bear_king.png",
@@ -659,8 +669,8 @@
   "npcs": {
     "granny_pip": {
       "sheet": "/assets/sprites/npcs/granny_pip.png",
-      "frameW": 32,
-      "frameH": 32,
+      "frameW": 96,
+      "frameH": 96,
       "frames": 6,
       "poses": {
         "idle": [
@@ -673,7 +683,9 @@
           4,
           5
         ]
-      }
+      },
+      "footY": 88,
+      "hiBit": true
     },
     "ranger_leo": {
       "sheet": "/assets/sprites/npcs/ranger_leo.png",
@@ -751,27 +763,35 @@
   "props": {
     "chest": {
       "sheet": "/assets/sprites/props/chest.png",
-      "frameW": 24,
-      "frameH": 24,
-      "frames": 4
+      "frameW": 96,
+      "frameH": 96,
+      "frames": 4,
+      "footY": 88,
+      "hiBit": true
     },
     "rest_house": {
       "sheet": "/assets/sprites/props/rest_house.png",
-      "frameW": 56,
-      "frameH": 56,
-      "frames": 1
+      "frameW": 168,
+      "frameH": 168,
+      "frames": 1,
+      "footY": 162,
+      "hiBit": true
     },
     "shop_stall": {
       "sheet": "/assets/sprites/props/shop_stall.png",
-      "frameW": 48,
-      "frameH": 48,
-      "frames": 1
+      "frameW": 152,
+      "frameH": 152,
+      "frames": 1,
+      "footY": 146,
+      "hiBit": true
     },
     "boss_gate": {
       "sheet": "/assets/sprites/props/boss_gate.png",
-      "frameW": 48,
-      "frameH": 56,
-      "frames": 2
+      "frameW": 160,
+      "frameH": 168,
+      "frames": 2,
+      "footY": 162,
+      "hiBit": true
     },
     "fx": {
       "sheet": "/assets/sprites/props/fx_sheet.png",
@@ -1780,5 +1800,11 @@
         "h": 16
       }
     }
+  },
+  "hiBitChapters": {
+    "orchard": true
+  },
+  "hiBitInteriors": {
+    "rest_orchard": true
   }
 }

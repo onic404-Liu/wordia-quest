@@ -157,6 +157,67 @@ function drawPurpleTorch(ctx, sx, baseY, t, seed, reduceMotion) {
   ctx.fillRect(sx - 1 + sway, baseY - 14 - Math.floor(h / 2), 2, 3);
 }
 
+export function drawSunbeamsAndMotes(
+  ctx,
+  canvasW,
+  canvasH,
+  t,
+  camX = 0,
+  chapterId = 'orchard',
+  reduceMotion = false
+) {
+  if (chapterId === 'castle') return;
+  const time = reduceMotion ? 0 : t;
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'screen';
+
+  const rayPalette =
+    chapterId === 'forest'
+      ? [210, 248, 178]
+      : chapterId === 'academy'
+        ? [235, 224, 255]
+        : [255, 242, 186];
+
+  // Diagonal morning God Rays filtering from upper canopy/sky
+  const rays = [
+    { x: 110, topW: 68, botW: 138, slant: 112, phase: 0.0 },
+    { x: 420, topW: 84, botW: 164, slant: 128, phase: 1.7 },
+    { x: 740, topW: 62, botW: 132, slant: 108, phase: 3.1 },
+  ];
+
+  for (const r of rays) {
+    const parallaxX = ((r.x - camX * 0.25) % (canvasW + 220) + (canvasW + 220)) % (canvasW + 220) - 110;
+    const pulse = reduceMotion ? 0.11 : 0.08 + (Math.sin(time * 0.9 + r.phase) + 1) * 0.035;
+    const grad = ctx.createLinearGradient(parallaxX, 0, parallaxX + r.slant, canvasH * 0.92);
+    grad.addColorStop(0, `rgba(${rayPalette[0]}, ${rayPalette[1]}, ${rayPalette[2]}, ${(pulse * 1.25).toFixed(3)})`);
+    grad.addColorStop(0.65, `rgba(${rayPalette[0]}, ${rayPalette[1]}, ${rayPalette[2]}, ${(pulse * 0.55).toFixed(3)})`);
+    grad.addColorStop(1, `rgba(${rayPalette[0]}, ${rayPalette[1]}, ${rayPalette[2]}, 0)`);
+
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(parallaxX, 0);
+    ctx.lineTo(parallaxX + r.topW, 0);
+    ctx.lineTo(parallaxX + r.slant + r.botW, canvasH * 0.95);
+    ctx.lineTo(parallaxX + r.slant, canvasH * 0.95);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Warm floating golden pollen & starlight motes
+  const moteCount = canvasW >= 720 ? 18 : 10;
+  for (let i = 0; i < moteCount; i += 1) {
+    const mx = Math.round(((i * 97 + time * (10 + (i % 4) * 3) - camX * 0.6) % canvasW + canvasW) % canvasW);
+    const my = Math.round(28 + ((i * 53 + Math.sin(time * 1.4 + i) * 18) % (canvasH * 0.78)));
+    const twinkle = reduceMotion ? 0.65 : 0.25 + (Math.sin(time * 3.2 + i * 1.3) + 1) * 0.35;
+    ctx.fillStyle = `rgba(255, 246, 198, ${twinkle.toFixed(2)})`;
+    const sz = i % 3 === 0 ? 3 : 2;
+    ctx.fillRect(mx, my, sz, sz);
+  }
+
+  ctx.restore();
+}
+
 export function drawChapterWeather(
   ctx,
   weatherState,
@@ -169,40 +230,41 @@ export function drawChapterWeather(
   reduceMotion = false
 ) {
   if (!weatherState) return;
+  const s = canvasW >= 720 ? 2 : 1;
   const laneW = weatherState.laneWidth || 1800;
   const time = reduceMotion ? 0 : t;
 
   if (chapterId === 'orchard') {
     // Distant flying birds (2-frame wing flap)
     for (const b of weatherState.birds) {
-      const bx = Math.floor(((b.x + time * b.speed) % laneW) - camX);
-      if (bx < -12 || bx > canvasW + 12) continue;
-      const by = Math.floor(b.y + Math.sin(time * 2 + b.phase) * 3);
+      const bx = Math.floor((((b.x + time * b.speed) % laneW) - camX) * s);
+      if (bx < -24 || bx > canvasW + 24) continue;
+      const by = Math.floor((b.y + Math.sin(time * 2 + b.phase) * 3) * s);
       const flap = reduceMotion ? 0 : Math.floor(time * 5 + b.phase) % 2;
       ctx.fillStyle = '#4d312b';
-      ctx.fillRect(bx, by, 3, 2);
-      ctx.fillRect(bx - 2, by - (flap ? 1 : 0), 2, 1);
-      ctx.fillRect(bx + 3, by - (flap ? 1 : 0), 2, 1);
+      ctx.fillRect(bx, by, 3 * s, 2 * s);
+      ctx.fillRect(bx - 2 * s, by - (flap ? 1 * s : 0), 2 * s, 1 * s);
+      ctx.fillRect(bx + 3 * s, by - (flap ? 1 * s : 0), 2 * s, 1 * s);
     }
 
     // Roadside butterflies
     for (const bf of weatherState.butterflies) {
-      const bx = Math.floor(bf.x + Math.sin(time * 1.8 + bf.phase) * 18 - camX);
-      if (bx < -10 || bx > canvasW + 10) continue;
-      const by = Math.floor(roadY - bf.yOffset + Math.cos(time * 3.2 + bf.phase) * 5);
+      const bx = Math.floor((bf.x + Math.sin(time * 1.8 + bf.phase) * 18 - camX) * s);
+      if (bx < -20 || bx > canvasW + 20) continue;
+      const by = Math.floor(roadY - bf.yOffset * s + Math.cos(time * 3.2 + bf.phase) * 5 * s);
       const wing = reduceMotion ? 1 : Math.floor(time * 8 + bf.phase) % 2;
       ctx.fillStyle = '#2b1b24';
-      ctx.fillRect(bx, by, 1, 3);
+      ctx.fillRect(bx, by, 1 * s, 3 * s);
       ctx.fillStyle = bf.col;
-      ctx.fillRect(bx - 2, by + wing, 2, 2);
-      ctx.fillRect(bx + 1, by + wing, 2, 2);
+      ctx.fillRect(bx - 2 * s, by + wing * s, 2 * s, 2 * s);
+      ctx.fillRect(bx + 1 * s, by + wing * s, 2 * s, 2 * s);
     }
 
-    // Falling orchard petals & autumn/green leaves
+    // Falling orchard petals & blossom leaves
     for (const pt of weatherState.particles) {
-      const px = Math.floor(((pt.x + time * pt.vx + Math.sin(time * 1.4 + pt.phase) * 14) % laneW) - camX);
-      if (px < -4 || px > canvasW + 4) continue;
-      const py = Math.floor((pt.y + time * pt.vy) % (roadY - 8));
+      const px = Math.floor((((pt.x + time * pt.vx + Math.sin(time * 1.4 + pt.phase) * 14) % laneW) - camX) * s);
+      if (px < -8 || px > canvasW + 8) continue;
+      const py = Math.floor(((pt.y + time * pt.vy) * s) % Math.max(40, roadY - 12));
       const flip = reduceMotion ? 0 : Math.floor(time * 4 + pt.phase) % 2;
       if (pt.kind === 0) {
         ctx.fillStyle = '#88c464';
@@ -213,49 +275,51 @@ export function drawChapterWeather(
       } else {
         ctx.fillStyle = '#fff5dc';
       }
-      ctx.fillRect(px, py, flip ? 3 : 2, 2);
+      ctx.fillRect(px, py, (flip ? 3 : 2) * s, 2 * s);
       if (pt.kind <= 1) {
-        ctx.fillRect(px + (flip ? 1 : 0), py + 1, 2, 1);
+        ctx.fillRect(px + (flip ? 1 : 0) * s, py + 1 * s, 2 * s, 1 * s);
       }
     }
     return;
   }
 
+  const logicalW = canvasW / s;
+  const logicalRoadY = roadY / s;
+  ctx.save();
+  if (s !== 1) ctx.scale(s, s);
+
   if (chapterId === 'forest') {
-    // Canopy sunbeams (soft diagonal shafts)
     for (let i = 0; i < 4; i += 1) {
       const beamWorldX = 180 + i * 420;
       const bx = Math.floor(beamWorldX - camX);
-      if (bx < -80 || bx > canvasW + 80) continue;
+      if (bx < -80 || bx > logicalW + 80) continue;
       const alpha = reduceMotion ? 0.08 : 0.06 + (Math.sin(time * 1.1 + i) + 1) * 0.035;
       ctx.fillStyle = `rgba(216, 242, 162, ${alpha.toFixed(3)})`;
       ctx.beginPath();
       ctx.moveTo(bx, 0);
       ctx.lineTo(bx + 36, 0);
-      ctx.lineTo(bx + 78, roadY - 4);
-      ctx.lineTo(bx + 38, roadY - 4);
+      ctx.lineTo(bx + 78, logicalRoadY - 4);
+      ctx.lineTo(bx + 38, logicalRoadY - 4);
       ctx.closePath();
       ctx.fill();
     }
 
-    // Gentle forest drizzle + splash pixels on roadY
     if (!reduceMotion) {
       ctx.fillStyle = 'rgba(188, 232, 242, 0.55)';
       for (const rd of weatherState.raindrops) {
         const rx = Math.floor(((rd.x - time * 24) % laneW + laneW) % laneW - camX);
-        if (rx < -4 || rx > canvasW + 4) continue;
-        const ry = Math.floor((rd.y + time * rd.speed) % (roadY - 2));
+        if (rx < -4 || rx > logicalW + 4) continue;
+        const ry = Math.floor((rd.y + time * rd.speed) % (logicalRoadY - 2));
         ctx.fillRect(rx, ry, 1, 4);
-        if (ry > roadY - 12) {
-          ctx.fillRect(rx - 1, roadY - 2, 3, 1);
+        if (ry > logicalRoadY - 12) {
+          ctx.fillRect(rx - 1, logicalRoadY - 2, 3, 1);
         }
       }
     }
 
-    // Pulsing fireflies
     for (const pt of weatherState.particles) {
       const px = Math.floor(((pt.x + time * (pt.vx * 0.5)) % laneW) - camX);
-      if (px < -6 || px > canvasW + 6) continue;
+      if (px < -6 || px > logicalW + 6) continue;
       const py = Math.floor(pt.y + Math.sin(time * 2.1 + pt.phase) * 10);
       const glow = reduceMotion ? 0.8 : 0.35 + (Math.sin(time * 3.5 + pt.phase) + 1) * 0.32;
       ctx.fillStyle = `rgba(120, 186, 116, ${(glow * 0.55).toFixed(2)})`;
@@ -263,30 +327,29 @@ export function drawChapterWeather(
       ctx.fillStyle = `rgba(216, 242, 162, ${glow.toFixed(2)})`;
       ctx.fillRect(px, py, 2, 2);
     }
+    ctx.restore();
     return;
   }
 
   if (chapterId === 'academy') {
-    // Waving pixel banners along academy road
     for (let wx = 260; wx < laneW; wx += 340) {
       const sx = Math.floor(wx - camX);
-      if (sx < -20 || sx > canvasW + 20) continue;
+      if (sx < -20 || sx > logicalW + 20) continue;
       ctx.fillStyle = '#282238';
-      ctx.fillRect(sx, roadY - 38, 2, 34);
+      ctx.fillRect(sx, logicalRoadY - 38, 2, 34);
       const wave = reduceMotion ? 0 : Math.floor(time * 6 + wx) % 2;
       ctx.fillStyle = '#78a6e8';
-      ctx.fillRect(sx + 2, roadY - 37 + wave, 9, 5);
+      ctx.fillRect(sx + 2, logicalRoadY - 37 + wave, 9, 5);
       ctx.fillStyle = '#f7c868';
-      ctx.fillRect(sx + 4, roadY - 35 + wave, 3, 2);
+      ctx.fillRect(sx + 4, logicalRoadY - 35 + wave, 3, 2);
     }
 
-    // Floating ascending magic runes & sparkles
     const runeCols = ['#bfaee0', '#78a6e8', '#f7c868', '#f29bb2'];
     for (let i = 0; i < weatherState.particles.length; i += 1) {
       const pt = weatherState.particles[i];
       const px = Math.floor(((pt.x + Math.sin(time * 1.3 + pt.phase) * 10) % laneW) - camX);
-      if (px < -8 || px > canvasW + 8) continue;
-      const riseSpan = roadY - 24;
+      if (px < -8 || px > logicalW + 8) continue;
+      const riseSpan = logicalRoadY - 24;
       const py = Math.floor(riseSpan - ((pt.y + time * (pt.vy * 0.8)) % riseSpan));
       const col = runeCols[i % runeCols.length];
       if (i % 3 === 0) {
@@ -296,43 +359,41 @@ export function drawChapterWeather(
         ctx.fillRect(px, py, 2, 2);
       }
     }
+    ctx.restore();
     return;
   }
 
   if (chapterId === 'town') {
-    // Animated Clock Tower dials (frozen/shuddering before Boss defeat, smooth after!)
     if (laneW > 480) {
       drawClockTowerLandmark(ctx, Math.floor(455 - camX), 68, time, bossDefeated, reduceMotion);
       drawClockTowerLandmark(ctx, Math.floor(1560 - camX), 68, time, bossDefeated, reduceMotion);
     }
 
-    // Sunset golden dust motes
     for (const pt of weatherState.particles) {
       const px = Math.floor(((pt.x + time * (pt.vx * 0.6)) % laneW) - camX);
-      if (px < -4 || px > canvasW + 4) continue;
+      if (px < -4 || px > logicalW + 4) continue;
       const py = Math.floor(pt.y + Math.sin(time * 1.5 + pt.phase) * 7);
       ctx.fillStyle = pt.kind % 2 === 0 ? 'rgba(255, 232, 173, 0.85)' : 'rgba(255, 170, 110, 0.78)';
       ctx.fillRect(px, py, pt.size, pt.size);
     }
+    ctx.restore();
     return;
   }
 
-  // Ch.5 Castle: Shooting stars + purple castle torches + rising embers
   if (laneW > 480) {
-    drawPurpleTorch(ctx, Math.floor(1595 - camX), roadY + 2, time, 0, reduceMotion);
-    drawPurpleTorch(ctx, Math.floor(1706 - camX), roadY + 2, time, 2, reduceMotion);
-    drawPurpleTorch(ctx, Math.floor(860 - camX), roadY + 2, time, 1, reduceMotion);
+    drawPurpleTorch(ctx, Math.floor(1595 - camX), logicalRoadY + 2, time, 0, reduceMotion);
+    drawPurpleTorch(ctx, Math.floor(1706 - camX), logicalRoadY + 2, time, 2, reduceMotion);
+    drawPurpleTorch(ctx, Math.floor(860 - camX), logicalRoadY + 2, time, 1, reduceMotion);
   } else {
-    drawPurpleTorch(ctx, 24, roadY + 2, time, 0, reduceMotion);
-    drawPurpleTorch(ctx, canvasW - 24, roadY + 2, time, 2, reduceMotion);
+    drawPurpleTorch(ctx, 24, logicalRoadY + 2, time, 0, reduceMotion);
+    drawPurpleTorch(ctx, logicalW - 24, logicalRoadY + 2, time, 2, reduceMotion);
   }
 
-  // Periodic shooting star every ~4s
   if (!reduceMotion) {
     const cycle = time % 4.2;
     if (cycle < 0.85) {
       const p = cycle / 0.85;
-      const sx = Math.floor(canvasW * 0.78 - p * 160);
+      const sx = Math.floor(logicalW * 0.78 - p * 160);
       const sy = Math.floor(12 + p * 54);
       ctx.fillStyle = '#fff0b8';
       ctx.fillRect(sx, sy, 3, 3);
@@ -343,12 +404,12 @@ export function drawChapterWeather(
     }
   }
 
-  // Violet-gold embers & twinkling castle stardust
   for (const pt of weatherState.particles) {
     const px = Math.floor(((pt.x + Math.sin(time * 1.7 + pt.phase) * 8) % laneW) - camX);
-    if (px < -4 || px > canvasW + 4) continue;
-    const py = Math.floor(roadY - 12 - ((pt.y + time * pt.vy) % (roadY - 22)));
+    if (px < -4 || px > logicalW + 4) continue;
+    const py = Math.floor(logicalRoadY - 12 - ((pt.y + time * pt.vy) % (logicalRoadY - 22)));
     ctx.fillStyle = pt.kind % 2 === 0 ? '#c47ce0' : '#f5c663';
     ctx.fillRect(px, py, 2, 2);
   }
+  ctx.restore();
 }

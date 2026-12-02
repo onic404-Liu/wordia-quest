@@ -180,6 +180,9 @@ export function HeroSpriteCanvas({
 }) {
   const manifest = useAssetManifest();
   const canvasRef = useRef(null);
+  const fw = manifest?.hero?.frameW || 32;
+  const fh = manifest?.hero?.frameH || 32;
+  const isHiBit = Boolean(manifest?.hero?.hiBit || fw > 64);
   const poseFrames = manifest?.hero?.poses?.[pose] || manifest?.hero?.poses?.idle || [0, 1, 2, 3];
   const fps =
     pose === 'walk'
@@ -199,11 +202,11 @@ export function HeroSpriteCanvas({
     if (!canvas || !manifest?._images) return;
     const ctx = canvas.getContext('2d');
     ctx.imageSmoothingEnabled = false;
-    ctx.clearRect(0, 0, 32, 32);
+    ctx.clearRect(0, 0, fw, fh);
 
     ctx.save();
     if (flipX) {
-      ctx.translate(32, 0);
+      ctx.translate(fw, 0);
       ctx.scale(-1, 1);
     }
     const order = [
@@ -216,18 +219,22 @@ export function HeroSpriteCanvas({
     for (const src of order) {
       const img = src ? manifest._images[src] : null;
       if (img) {
-        ctx.drawImage(img, frameIdx * 32, 0, 32, 32, 0, 0, 32, 32);
+        ctx.drawImage(img, frameIdx * fw, 0, fw, fh, 0, 0, fw, fh);
       }
     }
     ctx.restore();
-  }, [manifest, equipped, frameIdx, flipX]);
+  }, [manifest, equipped, frameIdx, flipX, fw, fh]);
 
   return React.createElement('canvas', {
     ref: canvasRef,
-    width: 32,
-    height: 32,
-    className: `pixel-art ${className}`,
-    style: { width: 32 * scale, height: 32 * scale, imageRendering: 'pixelated' },
+    width: fw,
+    height: fh,
+    className: `${isHiBit ? 'hibit-sprite' : 'pixel-art'} ${className}`,
+    style: {
+      width: 32 * scale,
+      height: 32 * scale,
+      imageRendering: isHiBit ? 'auto' : 'pixelated',
+    },
     'aria-hidden': true,
   });
 }
@@ -244,6 +251,9 @@ export function PetSpriteCanvas({
   const manifest = useAssetManifest();
   const canvasRef = useRef(null);
   const petInfo = manifest?.pets?.[petId];
+  const fw = petInfo?.frameW || 24;
+  const fh = petInfo?.frameH || 24;
+  const isHiBit = Boolean(petInfo?.hiBit || fw > 48);
   const isEgg = stage === 'egg';
   const poseFrames = isEgg
     ? petInfo?.eggPoses?.[pose === 'hatch' ? 'hatch' : 'wobble'] || [0, 1, 2, 3]
@@ -260,22 +270,26 @@ export function PetSpriteCanvas({
     if (!img) return;
     const ctx = canvas.getContext('2d');
     ctx.imageSmoothingEnabled = false;
-    ctx.clearRect(0, 0, 24, 24);
+    ctx.clearRect(0, 0, fw, fh);
     ctx.save();
     if (flipX) {
-      ctx.translate(24, 0);
+      ctx.translate(fw, 0);
       ctx.scale(-1, 1);
     }
-    ctx.drawImage(img, frameIdx * 24, 0, 24, 24, 0, 0, 24, 24);
+    ctx.drawImage(img, frameIdx * fw, 0, fw, fh, 0, 0, fw, fh);
     ctx.restore();
-  }, [manifest, petInfo, isEgg, stage, frameIdx, flipX]);
+  }, [manifest, petInfo, isEgg, stage, frameIdx, flipX, fw, fh]);
 
   return React.createElement('canvas', {
     ref: canvasRef,
-    width: 24,
-    height: 24,
-    className: `pixel-art ${className}`,
-    style: { width: 24 * scale, height: 24 * scale, imageRendering: 'pixelated' },
+    width: fw,
+    height: fh,
+    className: `${isHiBit ? 'hibit-sprite' : 'pixel-art'} ${className}`,
+    style: {
+      width: 24 * scale,
+      height: 24 * scale,
+      imageRendering: isHiBit ? 'auto' : 'pixelated',
+    },
     'aria-hidden': true,
   });
 }
@@ -291,8 +305,10 @@ export function MonsterSpriteCanvas({
   const manifest = useAssetManifest();
   const canvasRef = useRef(null);
   const info = manifest?.monsters?.[spriteId];
-  const fw = info?.frameW || (isBoss ? 48 : 32);
-  const fh = info?.frameH || (isBoss ? 48 : 32);
+  const baseBox = isBoss ? 48 : 32;
+  const fw = info?.frameW || baseBox;
+  const fh = info?.frameH || baseBox;
+  const isHiBit = Boolean(info?.hiBit || fw > 64);
   const poseFrames = info?.poses?.[pose] || info?.poses?.idle || [0, 1, 2, 3];
   const fps = pose === 'idle' ? 4 : pose === 'purify' ? 5 : 8;
   const step = useFrameIndex(poseFrames.length, fps, paused);
@@ -313,8 +329,12 @@ export function MonsterSpriteCanvas({
     ref: canvasRef,
     width: fw,
     height: fh,
-    className: `pixel-art ${className}`,
-    style: { width: fw * scale, height: fh * scale, imageRendering: 'pixelated' },
+    className: `${isHiBit ? 'hibit-sprite' : 'pixel-art'} ${className}`,
+    style: {
+      width: baseBox * scale,
+      height: baseBox * scale,
+      imageRendering: isHiBit ? 'auto' : 'pixelated',
+    },
     'aria-hidden': true,
   });
 }
@@ -329,6 +349,9 @@ export function NpcSpriteCanvas({
   const manifest = useAssetManifest();
   const canvasRef = useRef(null);
   const info = manifest?.npcs?.[npcId];
+  const fw = info?.frameW || 32;
+  const fh = info?.frameH || 32;
+  const isHiBit = Boolean(info?.hiBit || fw > 64);
   const poseFrames = info?.poses?.[pose] || info?.poses?.idle || [0, 1, 2, 3];
   const step = useFrameIndex(poseFrames.length, pose === 'talk' ? 5 : 3, paused);
   const frameIdx = poseFrames[step % poseFrames.length] ?? 0;
@@ -340,16 +363,207 @@ export function NpcSpriteCanvas({
     if (!img) return;
     const ctx = canvas.getContext('2d');
     ctx.imageSmoothingEnabled = false;
-    ctx.clearRect(0, 0, 32, 32);
-    ctx.drawImage(img, frameIdx * 32, 0, 32, 32, 0, 0, 32, 32);
-  }, [manifest, info, frameIdx]);
+    ctx.clearRect(0, 0, fw, fh);
+    ctx.drawImage(img, frameIdx * fw, 0, fw, fh, 0, 0, fw, fh);
+  }, [manifest, info, fw, fh, frameIdx]);
 
   return React.createElement('canvas', {
     ref: canvasRef,
-    width: 32,
-    height: 32,
-    className: `pixel-art ${className}`,
-    style: { width: 32 * scale, height: 32 * scale, imageRendering: 'pixelated' },
+    width: fw,
+    height: fh,
+    className: `${isHiBit ? 'hibit-sprite' : 'pixel-art'} ${className}`,
+    style: {
+      width: 32 * scale,
+      height: 32 * scale,
+      imageRendering: isHiBit ? 'auto' : 'pixelated',
+    },
     'aria-hidden': true,
   });
+}
+
+// --- Shared 32-bit Hi-Bit Scene Canvas Renderers (grounded at footX, footY) ---
+
+export function drawSoftShadow(ctx, cx, footY, rx, ry = 5, alpha = 0.34) {
+  ctx.save();
+  ctx.fillStyle = `rgba(34, 20, 28, ${(alpha * 0.45).toFixed(2)})`;
+  ctx.beginPath();
+  ctx.ellipse(Math.round(cx), Math.round(footY), Math.round(rx * 1.18), Math.round(ry * 1.25), 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = `rgba(34, 20, 28, ${alpha.toFixed(2)})`;
+  ctx.beginPath();
+  ctx.ellipse(Math.round(cx), Math.round(footY), Math.round(rx * 0.82), Math.round(ry * 0.82), 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+export function drawSceneHero(
+  ctx,
+  manifest,
+  equipped,
+  frameIdx,
+  footX,
+  footY,
+  flipX = false,
+  displaySize = 116,
+  alpha = 1
+) {
+  if (!manifest?.hero || !manifest._images) return;
+  const fw = manifest.hero.frameW || 32;
+  const fh = manifest.hero.frameH || 32;
+  const footAnchor = manifest.hero.footY || Math.round(fh * 0.85);
+  const isHiBit = Boolean(manifest.hero.hiBit || fw > 64);
+  const footOffset = Math.round((footAnchor / fh) * displaySize);
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.imageSmoothingEnabled = isHiBit;
+  if (isHiBit) ctx.imageSmoothingQuality = 'high';
+
+  if (flipX) {
+    ctx.translate(Math.round(footX + displaySize / 2), Math.round(footY - footOffset));
+    ctx.scale(-1, 1);
+  } else {
+    ctx.translate(Math.round(footX - displaySize / 2), Math.round(footY - footOffset));
+  }
+
+  const layers = [
+    manifest.hero.body,
+    manifest.hero.layers?.[equipped?.style],
+    manifest.hero.layers?.[equipped?.outfit],
+    manifest.hero.layers?.[equipped?.hat],
+    manifest.hero.layers?.[equipped?.weapon],
+  ];
+  for (const src of layers) {
+    const img = src ? manifest._images[src] : null;
+    if (img) {
+      ctx.drawImage(img, frameIdx * fw, 0, fw, fh, 0, 0, displaySize, displaySize);
+    }
+  }
+  ctx.restore();
+}
+
+export function drawScenePet(
+  ctx,
+  manifest,
+  petId,
+  stageKey,
+  frameIdx,
+  footX,
+  footY,
+  flipX = false,
+  displaySize = 68
+) {
+  const pInfo = manifest?.pets?.[petId];
+  const img = pInfo ? manifest._images?.[pInfo[stageKey]] : null;
+  if (!pInfo || !img) return;
+  const fw = pInfo.frameW || 24;
+  const fh = pInfo.frameH || 24;
+  const footAnchor = pInfo.footY || Math.round(fh * 0.84);
+  const isHiBit = Boolean(pInfo.hiBit || fw > 48);
+  const footOffset = Math.round((footAnchor / fh) * displaySize);
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = isHiBit;
+  if (isHiBit) ctx.imageSmoothingQuality = 'high';
+  if (flipX) {
+    ctx.translate(Math.round(footX + displaySize / 2), Math.round(footY - footOffset));
+    ctx.scale(-1, 1);
+  } else {
+    ctx.translate(Math.round(footX - displaySize / 2), Math.round(footY - footOffset));
+  }
+  ctx.drawImage(img, frameIdx * fw, 0, fw, fh, 0, 0, displaySize, displaySize);
+  ctx.restore();
+}
+
+export function drawSceneMonster(
+  ctx,
+  manifest,
+  spriteId,
+  isBoss,
+  frameIdx,
+  footX,
+  footY,
+  alpha = 1,
+  displaySize = null
+) {
+  const info = manifest?.monsters?.[spriteId];
+  const img = info ? manifest._images?.[info.sheet] : null;
+  if (!info || !img) return;
+  const fw = info.frameW || (isBoss ? 48 : 32);
+  const fh = info.frameH || (isBoss ? 48 : 32);
+  const footAnchor = info.footY || (isBoss ? Math.round(fh * 0.9) : Math.round(fh * 0.85));
+  const isHiBit = Boolean(info.hiBit || fw > 64);
+  const size = displaySize || (isBoss ? 136 : 86);
+  const footOffset = Math.round((footAnchor / fh) * size);
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.imageSmoothingEnabled = isHiBit;
+  if (isHiBit) ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(
+    img,
+    frameIdx * fw,
+    0,
+    fw,
+    fh,
+    Math.round(footX - size / 2),
+    Math.round(footY - footOffset),
+    size,
+    size
+  );
+  ctx.restore();
+}
+
+export function drawSceneNpc(ctx, manifest, npcId, frameIdx, footX, footY, displaySize = 86) {
+  const info = manifest?.npcs?.[npcId];
+  const img = info ? manifest._images?.[info.sheet] : null;
+  if (!info || !img) return;
+  const fw = info.frameW || 32;
+  const fh = info.frameH || 32;
+  const footAnchor = info.footY || Math.round(fh * 0.9);
+  const isHiBit = Boolean(info.hiBit || fw > 64);
+  const footOffset = Math.round((footAnchor / fh) * displaySize);
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = isHiBit;
+  if (isHiBit) ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(
+    img,
+    frameIdx * fw,
+    0,
+    fw,
+    fh,
+    Math.round(footX - displaySize / 2),
+    Math.round(footY - footOffset),
+    displaySize,
+    displaySize
+  );
+  ctx.restore();
+}
+
+export function drawSceneProp(ctx, manifest, propKey, frameIdx, footX, footY, displayW, displayH) {
+  const info = manifest?.props?.[propKey];
+  const img = info ? manifest._images?.[info.sheet] : null;
+  if (!info || !img) return;
+  const fw = info.frameW || img.width;
+  const fh = info.frameH || img.height;
+  const footAnchor = info.footY || Math.round(fh * 0.93);
+  const isHiBit = Boolean(info.hiBit || fw > 64);
+  const footOffset = Math.round((footAnchor / fh) * displayH);
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = isHiBit;
+  if (isHiBit) ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(
+    img,
+    frameIdx * fw,
+    0,
+    fw,
+    fh,
+    Math.round(footX - displayW / 2),
+    Math.round(footY - footOffset),
+    displayW,
+    displayH
+  );
+  ctx.restore();
 }
