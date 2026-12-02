@@ -1,0 +1,9 @@
+{
+  "install": "sed -i '/case \\$- in/,/esac/d' ~/.bashrc 2>/dev/null || true; npm install --no-audit --no-fund && (command -v python >/dev/null 2>&1 && python -m pip install --no-input pillow numpy || python3 -m pip install --no-input pillow numpy)",
+  "terminals": [
+    {
+      "name": "Dev Server",
+      "command": "npm run dev"
+    }
+  ]
+}
