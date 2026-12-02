@@ -2,7 +2,15 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CHAPTERS } from '../data/curriculum.js';
 import { CHAPTER_STORIES, EPILOGUE_SCRIPT } from '../data/storyData.js';
 import { PETS, getHeroBonusStats, getPetStage } from '../data/itemsAndPets.js';
-import { PixelIcon, PixelWordIcon, useAssetManifest } from '../art/spriteLoader.js';
+import {
+  PixelIcon,
+  PixelWordIcon,
+  drawSceneHero,
+  drawSceneMonster,
+  drawScenePet,
+  drawSoftShadow,
+  useAssetManifest,
+} from '../art/spriteLoader.js';
 import { playSfx, speakChinese, speakEnglish, unlockAudio } from '../utils/audio.js';
 import {
   genCategoryQuestion,
@@ -11,13 +19,17 @@ import {
   genSpellQuestion,
 } from '../utils/questionGen.js';
 import { xpForNextLevel } from '../utils/storage.js';
-import { createChapterWeather, drawChapterWeather } from '../utils/weatherParticles.js';
+import {
+  createChapterWeather,
+  drawChapterWeather,
+  drawSunbeamsAndMotes,
+} from '../utils/weatherParticles.js';
 import StoryCutsceneModal from './StoryCutsceneModal.jsx';
 
-const BATTLE_W = 360;
-const BATTLE_H = 132;
-const ROAD_TOP_Y = 104;
-const BATTLE_FOOT_Y = 119;
+const BATTLE_W = 960;
+const BATTLE_H = 360;
+const ROAD_TOP_Y = 290;
+const BATTLE_FOOT_Y = 322;
 const ANIM_IMPACT_MS = 950;
 const ANIM_TOTAL_MS = 1700;
 
@@ -123,38 +135,40 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
     return () => clearTimeout(t);
   }, [heroHp]);
 
-  // Unified 360x132 Pixel Battle Canvas Render Loop (stable deps — zero restart on HP drop)
+  // Unified 960x360 32-bit Hi-Bit Battle Canvas Render Loop (stable deps — zero restart on HP drop)
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !manifest?._images) return;
     const ctx = canvas.getContext('2d');
-    ctx.imageSmoothingEnabled = false;
     let rafId = 0;
 
-    const drawShadow = (cx, y, w) => {
-      ctx.fillStyle = 'rgba(43, 27, 36, 0.42)';
-      ctx.fillRect(Math.floor(cx - w / 2), y - 2, w, 4);
-    };
-
-    const drawPixelTextBadge = (cx, cy, text, bgColor) => {
-      ctx.font = 'bold 10px monospace';
-      const tw = Math.max(26, ctx.measureText(text).width + 10);
+    const drawDamageBadge = (cx, cy, text, bgColor) => {
+      ctx.save();
+      ctx.font = '900 20px "Noto Sans TC", system-ui, sans-serif';
+      const tw = Math.max(64, Math.ceil(ctx.measureText(text).width) + 22);
+      const bh = 32;
       const bx = Math.floor(cx - tw / 2);
-      const by = Math.floor(cy - 12);
+      const by = Math.floor(cy - bh / 2);
       ctx.fillStyle = '#2b1b24';
-      ctx.fillRect(bx - 1, by - 1, tw + 2, 15);
+      ctx.beginPath();
+      ctx.roundRect(bx - 3, by - 3, tw + 6, bh + 6, 8);
+      ctx.fill();
       ctx.fillStyle = bgColor;
-      ctx.fillRect(bx, by, tw, 13);
+      ctx.beginPath();
+      ctx.roundRect(bx, by, tw, bh, 6);
+      ctx.fill();
       ctx.fillStyle = '#2b1b24';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(text, Math.floor(cx), by + 7);
+      ctx.fillText(text, Math.floor(cx), by + bh / 2 + 1);
+      ctx.restore();
     };
 
     const render = (now) => {
       const rm = reduceMotionRef.current;
       const t = rm ? 0 : now / 1000;
       const anim = animRef.current;
+      const isHiBitChap = Boolean(manifest.hiBitChapters?.[chapter.id]);
       let elapsed = 0;
       if (anim.active) {
         elapsed = now - anim.startMs;
@@ -167,34 +181,47 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
       let camShakeX = 0;
       let camShakeY = 0;
       if (!rm && anim.active && anim.kind === 'enemy' && enemy.spriteId === 'bear_king' && elapsed >= anim.impactMs - 100 && elapsed < anim.impactMs + 280) {
-        camShakeX = Math.round(Math.sin(elapsed * 0.09) * 2);
-        camShakeY = Math.round(Math.cos(elapsed * 0.11) * 1);
+        camShakeX = Math.round(Math.sin(elapsed * 0.09) * 5);
+        camShakeY = Math.round(Math.cos(elapsed * 0.11) * 3);
       }
 
       ctx.save();
       ctx.translate(camShakeX, camShakeY);
-      ctx.clearRect(-4, -4, BATTLE_W + 8, BATTLE_H + 8);
+      ctx.clearRect(-8, -8, BATTLE_W + 16, BATTLE_H + 16);
 
       // 1. Backdrop & Ground Road
       const bg = manifest._images[chapter.bgPath];
       if (bg) {
-        ctx.drawImage(bg, 140, 26, 360, 162, 0, 0, BATTLE_W, ROAD_TOP_Y);
-      }
-      ctx.fillStyle = '#2b1b24';
-      ctx.fillRect(0, ROAD_TOP_Y - 2, BATTLE_W, 2);
-      ctx.fillStyle = chapter.grassColor;
-      ctx.fillRect(0, ROAD_TOP_Y - 5, BATTLE_W, 3);
-      ctx.fillStyle = chapter.roadColor;
-      ctx.fillRect(0, ROAD_TOP_Y, BATTLE_W, BATTLE_H - ROAD_TOP_Y);
-
-      for (let x = 14; x < BATTLE_W; x += 38) {
-        ctx.fillStyle = 'rgba(255, 248, 235, 0.2)';
-        ctx.fillRect(x, BATTLE_FOOT_Y + 3, 12, 3);
-        ctx.fillStyle = 'rgba(43, 27, 36, 0.14)';
-        ctx.fillRect(x + 18, BATTLE_FOOT_Y + 7, 9, 2);
+        if (isHiBitChap) {
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          const sx = Math.max(0, Math.floor((bg.width - BATTLE_W) / 2));
+          const sy = Math.max(0, bg.height - BATTLE_H);
+          ctx.drawImage(bg, sx, sy, Math.min(BATTLE_W, bg.width), Math.min(BATTLE_H, bg.height), 0, 0, BATTLE_W, BATTLE_H);
+        } else {
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(bg, 140, 26, 360, 162, 0, 0, BATTLE_W, ROAD_TOP_Y);
+        }
       }
 
-      // Light atmospheric weather in battle arena
+      if (!isHiBitChap) {
+        ctx.fillStyle = '#2b1b24';
+        ctx.fillRect(0, ROAD_TOP_Y - 4, BATTLE_W, 4);
+        ctx.fillStyle = chapter.grassColor;
+        ctx.fillRect(0, ROAD_TOP_Y - 12, BATTLE_W, 8);
+        ctx.fillStyle = chapter.roadColor;
+        ctx.fillRect(0, ROAD_TOP_Y, BATTLE_W, BATTLE_H - ROAD_TOP_Y);
+
+        for (let x = 28; x < BATTLE_W; x += 84) {
+          ctx.fillStyle = 'rgba(255, 248, 235, 0.2)';
+          ctx.fillRect(x, BATTLE_FOOT_Y + 8, 28, 6);
+          ctx.fillStyle = 'rgba(43, 27, 36, 0.14)';
+          ctx.fillRect(x + 40, BATTLE_FOOT_Y + 18, 20, 5);
+        }
+      }
+
+      // Dynamic 32-bit Hi-Bit sunbeams + atmospheric weather
+      drawSunbeamsAndMotes(ctx, BATTLE_W, BATTLE_H, t, 0, chapter.id, rm);
       drawChapterWeather(ctx, weatherRef.current, chapter.id, 0, t, BATTLE_W, ROAD_TOP_Y, false, rm);
 
       const isCast = anim.active && elapsed < 320;
@@ -202,7 +229,7 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
       const isImpact = anim.active && elapsed >= anim.impactMs;
       const impactElapsed = isImpact ? elapsed - anim.impactMs : 0;
 
-      // Hero pose (28-frame sheet: idle, cast, attack, hurt, happy)
+      // Hero pose
       let heroPoseKey = battleEndRef.current === 'victory' ? 'happy' : 'idle';
       let heroDx = 0;
       if (anim.active && (anim.kind === 'player' || anim.kind === 'ultimate' || anim.kind === 'heal')) {
@@ -210,16 +237,16 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
           heroPoseKey = 'cast';
         } else if (elapsed < 650) {
           heroPoseKey = 'attack';
-          heroDx = Math.round(Math.sin(((elapsed - 320) / 330) * Math.PI) * 14);
+          heroDx = Math.round(Math.sin(((elapsed - 320) / 330) * Math.PI) * 38);
         }
       } else if (anim.active && anim.kind === 'enemy' && isImpact) {
         heroPoseKey = 'hurt';
         if (!rm && impactElapsed < 420) {
-          heroDx = Math.round(Math.sin(impactElapsed * 0.06) * 5) - 3;
+          heroDx = Math.round(Math.sin(impactElapsed * 0.06) * 12) - 8;
         }
       }
 
-      // Enemy pose (14-frame sheet: idle, windup, attack, hurt, purify)
+      // Enemy pose
       let enemyPoseKey = 'idle';
       let enemyDx = 0;
       let enemyAlpha = 1;
@@ -231,20 +258,19 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
           enemyPoseKey = 'windup';
         } else if (elapsed < 620) {
           enemyPoseKey = 'attack';
-          enemyDx = -Math.round(Math.sin(((elapsed - 320) / 300) * Math.PI) * 14);
+          enemyDx = -Math.round(Math.sin(((elapsed - 320) / 300) * Math.PI) * 38);
         }
       } else if (anim.active && (anim.kind === 'player' || anim.kind === 'ultimate' || anim.kind === 'pet') && isImpact) {
         enemyPoseKey = 'hurt';
         if (!rm && impactElapsed < 480) {
-          enemyDx = Math.round(Math.sin(impactElapsed * 0.06) * 6) + 3;
+          enemyDx = Math.round(Math.sin(impactElapsed * 0.06) * 14) + 8;
         }
       }
 
-      // 2. Pet Sprite (12-frame sheet: idle, cheer, skill)
-      const petX = 52;
+      // 2. Pet Sprite
+      const petX = 148;
       const petInfo = manifest.pets[activePet.id];
-      const petImg = petInfo ? manifest._images[petInfo[`s${petStage}`]] : null;
-      if (petImg) {
+      if (petInfo) {
         let petPose = 'idle';
         if (anim.active && anim.kind === 'pet') petPose = 'skill';
         else if (battleEndRef.current === 'victory' || (anim.active && (anim.kind === 'player' || anim.kind === 'ultimate') && isImpact)) {
@@ -252,13 +278,13 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
         }
         const pFrames = petInfo.poses?.[petPose] || [0, 1, 2, 3];
         const pFr = rm ? pFrames[0] : pFrames[Math.floor(t * 6) % pFrames.length];
-        const hopY = rm ? 0 : Math.round(Math.abs(Math.sin(t * 3.5)) * -2);
-        drawShadow(petX, BATTLE_FOOT_Y, 16);
-        ctx.drawImage(petImg, pFr * 24, 0, 24, 24, petX - 12, BATTLE_FOOT_Y - 20 + hopY, 24, 24);
+        const hopY = rm ? 0 : Math.round(Math.abs(Math.sin(t * 3.5)) * -6);
+        drawSoftShadow(ctx, petX, BATTLE_FOOT_Y, 22, 5, 0.34);
+        drawScenePet(ctx, manifest, activePet.id, `s${petStage}`, pFr, petX, BATTLE_FOOT_Y + hopY, false, 78);
       }
 
       // 3. Hero Sprite (grounded at BATTLE_FOOT_Y)
-      const heroX = 96 + heroDx;
+      const heroX = 268 + heroDx;
       const heroFrames = manifest.hero.poses[heroPoseKey] || [0, 1, 2, 3];
       let heroFr = heroFrames[0];
       if (!rm) {
@@ -267,90 +293,74 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
             ? heroFrames[Math.min(heroFrames.length - 1, Math.floor((elapsed / 320) * heroFrames.length))]
             : heroFrames[Math.floor(t * (heroPoseKey === 'happy' ? 6 : 4)) % heroFrames.length];
       }
-      drawShadow(heroX, BATTLE_FOOT_Y, 22);
-      const layers = [
-        manifest.hero.body,
-        manifest.hero.layers[save.equipped?.style],
-        manifest.hero.layers[save.equipped?.outfit],
-        manifest.hero.layers[save.equipped?.hat],
-        manifest.hero.layers[save.equipped?.weapon],
-      ];
-      for (const src of layers) {
-        const lImg = src ? manifest._images[src] : null;
-        if (lImg) {
-          ctx.drawImage(lImg, heroFr * 32, 0, 32, 32, heroX - 16, BATTLE_FOOT_Y - 27, 32, 32);
-        }
-      }
+      drawSoftShadow(ctx, heroX, BATTLE_FOOT_Y, 32, 6, 0.38);
+      drawSceneHero(ctx, manifest, save.equipped, heroFr, heroX, BATTLE_FOOT_Y, false, 132, 1);
 
       // 4. Monster / Boss Sprite
-      const enemyX = 266 + enemyDx;
+      const enemyX = 706 + enemyDx;
       const mInfo = manifest.monsters[enemy.spriteId];
-      const mImg = mInfo ? manifest._images[mInfo.sheet] : null;
-      if (mImg && (enemyHpRef.current > 0 || anim.active)) {
-        const fw = mInfo.frameW || (enemy.isBoss ? 48 : 32);
-        const fh = mInfo.frameH || (enemy.isBoss ? 48 : 32);
-        const footRow = enemy.isBoss ? 43 : 27;
+      if (mInfo && (enemyHpRef.current > 0 || anim.active)) {
         const mFrames = mInfo.poses[enemyPoseKey] || [0, 1, 2, 3];
         const mFr = rm
           ? mFrames[0]
           : mFrames[Math.floor(t * (enemyPoseKey === 'idle' ? 4 : 8)) % mFrames.length];
-        ctx.save();
-        ctx.globalAlpha = enemyAlpha;
-        drawShadow(enemyX, BATTLE_FOOT_Y, enemy.isBoss ? 36 : 24);
-        ctx.drawImage(
-          mImg,
-          mFr * fw,
-          0,
-          fw,
-          fh,
-          Math.floor(enemyX - fw / 2),
-          BATTLE_FOOT_Y - footRow,
-          fw,
-          fh
+        drawSoftShadow(ctx, enemyX, BATTLE_FOOT_Y, enemy.isBoss ? 54 : 34, enemy.isBoss ? 8 : 6, 0.38 * enemyAlpha);
+        drawSceneMonster(
+          ctx,
+          manifest,
+          enemy.spriteId,
+          enemy.isBoss,
+          mFr,
+          enemyX,
+          BATTLE_FOOT_Y,
+          enemyAlpha,
+          enemy.isBoss ? 156 : 104
         );
-        ctx.restore();
       }
 
-      // 5. Multi-frame FX & Boss Signature Projectiles
+      // 5. Multi-frame FX & Boss Signature Projectiles (scaled cleanly for 960x360)
       const fxAnimInfo = manifest.props?.fxAnim;
       const fxAnimImg = fxAnimInfo ? manifest._images[fxAnimInfo.sheet] : null;
       const bossFxInfo = manifest.props?.bossFx;
       const bossFxImg = bossFxInfo ? manifest._images[bossFxInfo.sheet] : null;
 
       if (anim.active) {
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+
         // Cast Charge Halo
         if (isCast && (anim.kind === 'player' || anim.kind === 'ultimate') && fxAnimImg) {
           const chFrames = fxAnimInfo.poses?.charge || [0, 1, 2];
           const cf = chFrames[Math.floor(elapsed / 95) % chFrames.length];
-          ctx.drawImage(fxAnimImg, cf * 32, 0, 32, 32, heroX - 2, BATTLE_FOOT_Y - 30, 32, 32);
+          ctx.drawImage(fxAnimImg, cf * 32, 0, 32, 32, heroX - 8, BATTLE_FOOT_Y - 88, 76, 76);
         }
 
         // Flying Projectile
         if (isFly && anim.kind !== 'heal' && anim.kind !== 'purify') {
           const p = Math.max(0, Math.min(1, (elapsed - 320) / (anim.impactMs - 320)));
           const fromHero = anim.kind !== 'enemy';
-          const startX = anim.kind === 'pet' ? petX + 12 : fromHero ? 114 : 248;
-          const endX = fromHero ? 256 : 102;
+          const startX = anim.kind === 'pet' ? petX + 28 : fromHero ? 314 : 656;
+          const endX = fromHero ? 682 : 282;
           const curX = Math.floor(startX + (endX - startX) * p);
-          let arcY = Math.floor(BATTLE_FOOT_Y - 18 - Math.sin(p * Math.PI) * 18);
+          let arcY = Math.floor(BATTLE_FOOT_Y - 52 - Math.sin(p * Math.PI) * 48);
 
           if (anim.kind === 'enemy' && enemy.isBoss) {
             if (enemy.spriteId === 'bear_king') {
-              arcY = BATTLE_FOOT_Y - 12; // Ground shockwave along road
+              arcY = BATTLE_FOOT_Y - 32;
             } else if (enemy.spriteId === 'chalk_boss' || enemy.spriteId === 'lord_mute') {
-              arcY = Math.floor(24 + p * (BATTLE_FOOT_Y - 40)); // Diagonal falling chalk / crystal storm
+              arcY = Math.floor(54 + p * (BATTLE_FOOT_Y - 96));
             }
           }
 
           if (anim.kind === 'enemy' && enemy.isBoss && bossFxImg && bossFxInfo.bosses?.[enemy.spriteId]) {
             const bFrames = bossFxInfo.bosses[enemy.spriteId];
             const bf = bFrames[Math.floor(elapsed / 90) % bFrames.length];
-            ctx.drawImage(bossFxImg, bf * 32, 0, 32, 32, curX - 16, arcY - 16, 32, 32);
+            ctx.drawImage(bossFxImg, bf * 32, 0, 32, 32, curX - 40, arcY - 40, 80, 80);
           } else if (fxAnimImg) {
             const group = anim.kind === 'enemy' ? 'fireball' : anim.fxKey || 'fireball';
             const frames = fxAnimInfo.poses?.[group] || [6, 7, 8];
             const ff = frames[Math.floor(elapsed / 85) % frames.length];
-            ctx.drawImage(fxAnimImg, ff * 32, 0, 32, 32, curX - 16, arcY - 16, 32, 32);
+            ctx.drawImage(fxAnimImg, ff * 32, 0, 32, 32, curX - 38, arcY - 38, 76, 76);
           }
         }
 
@@ -358,39 +368,41 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
         if (anim.kind === 'heal' && fxAnimImg && elapsed < 1200) {
           const hFrames = fxAnimInfo.poses?.heal || [12, 13, 14, 15];
           const hf = hFrames[Math.floor(elapsed / 120) % hFrames.length];
-          const lift = Math.floor((elapsed / 1200) * 14);
-          ctx.drawImage(fxAnimImg, hf * 32, 0, 32, 32, heroX - 16, BATTLE_FOOT_Y - 34 - lift, 32, 32);
+          const lift = Math.floor((elapsed / 1200) * 36);
+          ctx.drawImage(fxAnimImg, hf * 32, 0, 32, 32, heroX - 38, BATTLE_FOOT_Y - 92 - lift, 76, 76);
         }
 
         // Purify Effect on Enemy Defeat
         if (anim.kind === 'purify' && fxAnimImg) {
           const pFrames = fxAnimInfo.poses?.purify || [20, 21, 22, 23];
           const pf = pFrames[Math.floor(elapsed / 140) % pFrames.length];
-          ctx.drawImage(fxAnimImg, pf * 32, 0, 32, 32, enemyX - 16, BATTLE_FOOT_Y - 34, 32, 32);
+          ctx.drawImage(fxAnimImg, pf * 32, 0, 32, 32, enemyX - 44, BATTLE_FOOT_Y - 96, 88, 88);
         }
+
+        ctx.restore();
 
         // Impact Burst + Floating Damage Badge
         if (isImpact && anim.kind !== 'purify') {
           const targetX = anim.kind === 'enemy' ? heroX : anim.kind === 'heal' ? heroX : enemyX;
-          const targetY = BATTLE_FOOT_Y - 18;
+          const targetY = BATTLE_FOOT_Y - 52;
           if (impactElapsed < 480) {
             const sp = impactElapsed / 480;
-            const rad = 6 + sp * 18;
+            const rad = 16 + sp * 48;
             const sparkCols = anim.kind === 'enemy' ? ['#ee5656', '#a670e8'] : ['#ffd24c', '#ff923e', '#fff8eb'];
-            for (let k = 0; k < 8; k += 1) {
-              const ang = (k / 8) * Math.PI * 2;
+            for (let k = 0; k < 10; k += 1) {
+              const ang = (k / 10) * Math.PI * 2;
               ctx.fillStyle = sparkCols[k % sparkCols.length];
               ctx.fillRect(
-                Math.floor(targetX + Math.cos(ang) * rad) - 2,
-                Math.floor(targetY + Math.sin(ang) * rad) - 2,
-                4,
-                4
+                Math.floor(targetX + Math.cos(ang) * rad) - 4,
+                Math.floor(targetY + Math.sin(ang) * rad) - 4,
+                8,
+                8
               );
             }
           }
           if (anim.popText) {
-            const rise = Math.min(22, Math.floor((impactElapsed / 650) * 20));
-            drawPixelTextBadge(targetX, targetY - 18 - rise, anim.popText, anim.popColor);
+            const rise = Math.min(54, Math.floor((impactElapsed / 650) * 48));
+            drawDamageBadge(targetX, targetY - 46 - rise, anim.popText, anim.popColor);
           }
         }
       }
@@ -1018,7 +1030,7 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
             ref={canvasRef}
             width={BATTLE_W}
             height={BATTLE_H}
-            className="battle-bg-canvas pixel-art"
+            className="battle-bg-canvas hibit-canvas"
             aria-label={`${enemy.name} 像素戰鬥舞台`}
           />
         </div>
