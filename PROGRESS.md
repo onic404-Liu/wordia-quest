@@ -23,7 +23,7 @@
 - [x] **1.3 全域畫布樣式與標題畫面升級** (`src/styles/game.css`, `src/components/TitleScreen.jsx`)
   - 升級標題畫布至 `960×320` 並疊加丁達爾晨曦光束與飄落花瓣
   - 更新 `.battle-bg-canvas` 比例至 `960 / 360` 與 `.map-thumb` 裁切適配
-- [ ] **1.4 冒險主畫面 `960×448` Hi-Bit 渲染升級** (`src/components/AdventureScreen.jsx`)
+- [x] **1.4 冒險主畫面 `960×448` Hi-Bit 渲染升級** (`src/components/AdventureScreen.jsx`)
   - 升級畫布為 `960×448`；Hi-Bit 章節直接展現原畫石板泥土小徑（移除舊版純色色塊覆蓋）
   - 整合柔和橢圓環境光遮蔽陰影、丁達爾陽光束與全套 Hi-Bit 建築／NPC／怪物／主角／精靈
 - [ ] **1.5 室內場景 `960×448` Hi-Bit 渲染升級** (`src/components/InteriorScene.jsx`)
