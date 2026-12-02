@@ -102,3 +102,46 @@
 - **Phase 2（`src/utils/weatherParticles.js`）**：Ch.3～5 升級 Hi-Bit 背景後，移除舊版 16-bit 方塊程式地標（旗幟、`drawClockTowerLandmark`、`drawPurpleTorch`），改由原畫呈現建築並疊加柔和 Hi-Bit 光暈與粒子。
 - **Phase 3（`src/components/InteriorScene.jsx`）**：將目前寫死給 `rest_orchard` 的壁爐／蒸氣座標改為依各章休息屋配置專屬光影；`wardrobe_room` 全身鏡裁切區（邏輯 `x=218..262, y=58..146`）與 `pet_greenhouse` 熱區需與新圖構圖對齊。
 - **Phase 5（`src/art/spriteLoader.js` & `src/components/BattleScreen.jsx`）**：將 `PixelIcon` / `PixelWordIcon` 寫死的 `size / 16` 改為 `size / cell.w` 動態縮放；將 `BattleScreen` 特效裁切寫死的 `32×32` 改為讀取 `fxAnimInfo.frameW` / `frameH`。
+---
+
+## 交接注意事項（2026-12-02 更新）
+
+### 1. 原始生圖不在 repo 中 ⚠️
+- `scripts/process_hibit_phase1.py` 第 15~18 行讀取 4 張外部生圖：
+  - `SRC_HERO_GEAR` → `Gemini_Generated_Image_o9np7wo9np7wo9np.png`（主角＋裝備）
+  - `SRC_ORCHARD_CAST` → `Gemini_Generated_Image_k6cvrxk6cvrxk6cv.png`（果園怪物／NPC／精靈／道具）
+  - `SRC_REST_ORCHARD` → `Gemini_Generated_Image_thoqscthoqscthoq.png`（果園休息屋室內）
+  - `SRC_ORCHARD_BG` → `Gemini_Generated_Image_tbg5fetbg5fetbg5.png`（果園戶外背景）
+- 路徑寫死為 `/home/antigravity/`，目前 repo 與開發機上皆**不存在**，因此此腳本無法重跑。
+- 處理後的成品 PNG 已提交在 `public/assets/`，**遊戲本身可正常執行**；只有「重新處理素材」需要原圖。
+- 建議：把原圖放入 `scripts/raw_bg/`（已被 `.gitignore` 排除）或另存雲端，並把腳本路徑改為相對路徑／參數。
+
+### 2. 不要執行 `npm run build:assets` ⚠️
+- `npm run build:assets`（= `scripts/build_all_assets.py`）是 **2.0 版舊 16-bit 程式化產生器**。
+- 會覆寫：`public/assets/sprites/hero/*.png`、`public/assets/interiors/*.png`、`ui_icons.png`、`word_icons.png`，以及 **`public/assets/manifest.json`**（會清掉 `hiBit` / `hiBitChapters` / `hiBitInteriors` 旗標與 144px 幀尺寸）。
+- 結果會讓已完成的 Phase 1 Hi-Bit 素材退回 16-bit。若誤跑，用 `git checkout -- public/assets` 還原。
+- Hi-Bit 素材請只用 `scripts/process_hibit_phase1.py`（後續 Phase 依同模式新增 `process_hibit_phaseN.py`）。
+
+### 3. 新舊素材混用現況（以 `manifest.json` 旗標判斷）
+| 類別 | 已 Hi-Bit | 仍為 16-bit 舊版 |
+|---|---|---|
+| 章節背景 (`hiBitChapters`) | `orchard` | `forest`, `academy`, `town`, `castle` |
+| 室內 (`hiBitInteriors`) | `rest_orchard` | 其餘 4 間休息屋、`wardrobe_room`, `pet_greenhouse` |
+| 主角 | 全部（144×144，body + 23 件裝備圖層） | — |
+| 怪物 | `slime`, `mushroom` (96px), `slime_king` (144px) | `fox_imp`, `eraser_bird`, `clock_bug`, `shadow_beast` (32px)；`bear_king`, `chalk_boss`, `clock_guard`, `lord_mute` (48px) |
+| 精靈 | `pip` (96px) | `hooty`, `puff`, `ticky`, `lumi` (24px) |
+| NPC | `granny_pip` | 其餘 4 位 |
+| 圖集 | — | `ui_icons.png`, `word_icons.png` |
+
+- 渲染端判斷邏輯：`src/art/spriteLoader.js` 以 `info.hiBit || frameW > 64`（精靈 > 48）決定走 Hi-Bit（平滑縮放）或舊版（`pixelated`）路徑；`AdventureScreen` / `BattleScreen` / `InteriorScene` 以 `manifest.hiBitChapters` / `hiBitInteriors` 決定是否套用新版場景繪製。
+- 新增 Hi-Bit 素材時，務必在 manifest 對應項目加上 `hiBit: true` 與正確 `frameW/frameH`，並在 `hiBitChapters` / `hiBitInteriors` 登記。
+- `outfit_green.png`、`style_brown.png` 只有約 2KB 是正常的：預設服裝／髮色已直接畫在 `body_sheet.png` 裡，這兩個檔只是空白圖層。
+
+### 4. 文件尚未同步
+- `README.md` 仍描述為「16-bit」，也沒提到 Hi-Bit 管線及上述 `build:assets` 風險；`package.json` description 也一樣。待 Phase 2 後一起更新。
+
+### 5. 環境與驗證狀態
+- 技術棧：React 19 + Vite 6；素材腳本需 Python 3 + `pillow` + `numpy`。
+- 存檔：`localStorage`（`wordia_quest_accounts_v2`、`wordia_quest_slot_<id>_v2`，舊版 `wordia_quest_save_v1` 會自動遷移）。世界邏輯座標維持 `0..1800 × 0..480`，畫布升級不影響存檔。
+- 2026-12-02 驗證：`npm ci && npx vite build` 通過（52 modules，JS 444KB / gzip 143KB）。
+- 下一步：Phase 1 實機驗收 → 準備 Phase 2 四張章節背景原圖（生圖前先確認模型與張數）。
