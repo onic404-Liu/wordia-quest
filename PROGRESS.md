@@ -26,7 +26,7 @@
 - [x] **1.4 冒險主畫面 `960×448` Hi-Bit 渲染升級** (`src/components/AdventureScreen.jsx`)
   - 升級畫布為 `960×448`；Hi-Bit 章節直接展現原畫石板泥土小徑（移除舊版純色色塊覆蓋）
   - 整合柔和橢圓環境光遮蔽陰影、丁達爾陽光束與全套 Hi-Bit 建築／NPC／怪物／主角／精靈
-- [ ] **1.5 室內場景 `960×448` Hi-Bit 渲染升級** (`src/components/InteriorScene.jsx`)
+- [x] **1.5 室內場景 `960×448` Hi-Bit 渲染升級** (`src/components/InteriorScene.jsx`)
   - 升級畫布為 `960×448`；校準 `rest_orchard` 床鋪／茶桌／果園窗／壁爐／木門互動熱區
   - 實裝壁爐柔和暖光搖曳光暈＋火星粒子、窗邊斜射陽光微塵與熱蘋果汁蒸氣
 - [ ] **1.6 戰鬥舞台 `960×360` Hi-Bit 渲染升級** (`src/components/BattleScreen.jsx`)

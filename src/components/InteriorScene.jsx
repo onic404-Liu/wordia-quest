@@ -1,18 +1,28 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { PixelIcon, useAssetManifest } from '../art/spriteLoader.js';
+import {
+  PixelIcon,
+  drawSceneHero,
+  drawScenePet,
+  drawSoftShadow,
+  useAssetManifest,
+} from '../art/spriteLoader.js';
 import { PETS, getPetStage } from '../data/itemsAndPets.js';
 import { playSfx } from '../utils/audio.js';
 
-const CANVAS_W = 480;
-const CANVAS_H = 224;
-const FLOOR_Y = 186;
+const LOGICAL_W = 480;
+const LOGICAL_H = 224;
+const S = 2;
+const CANVAS_W = 960;
+const CANVAS_H = 448;
+const FLOOR_Y = 194;
+const FLOOR_Y_PX = FLOOR_Y * S;
 
 const HOTSPOTS = {
   rest: [
-    { id: 'bed', label: '休息床鋪 (冒險日記)', icon: 'book', x: 86, box: [48, 108, 124, 172] },
-    { id: 'tea', label: '暖心茶桌 (補滿體力)', icon: 'heart', x: 178, box: [144, 114, 212, 172] },
-    { id: 'window', label: '風景窗 (聆聽單字故事)', icon: 'sparkle', x: 276, box: [240, 40, 312, 104] },
-    { id: 'exit', label: '走出小屋', icon: 'home', x: 416, box: [392, 72, 444, 178] },
+    { id: 'bed', label: '休息床鋪 (冒險日記)', icon: 'book', x: 92, box: [36, 92, 140, 194] },
+    { id: 'tea', label: '暖心茶桌 (補滿體力)', icon: 'heart', x: 186, box: [146, 108, 224, 188] },
+    { id: 'window', label: '風景窗 (聆聽單字故事)', icon: 'sparkle', x: 252, box: [208, 42, 312, 136] },
+    { id: 'exit', label: '走出小屋', icon: 'home', x: 422, box: [390, 68, 454, 196] },
   ],
   wardrobe: [
     { id: 'hat', label: '帽子展示架', icon: 'wardrobe', x: 78, box: [44, 72, 112, 166] },
@@ -292,12 +302,11 @@ export default function InteriorScene({
     };
   }, [nearSpot, activateHotspot, triggerExit]);
 
-  // Main 480x224 Interior Canvas Loop
+  // Main 960x448 32-bit Hi-Bit Interior Canvas Loop
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !manifest?._images) return undefined;
     const ctx = canvas.getContext('2d');
-    ctx.imageSmoothingEnabled = false;
     let rafId = 0;
     let lastTs = performance.now();
 
@@ -308,41 +317,15 @@ export default function InteriorScene({
           ? 'wardrobe_room'
           : 'pet_greenhouse';
 
+    const isHiBitInt = Boolean(manifest.hiBitInteriors?.[interiorKey]);
     const spots = HOTSPOTS[type] || HOTSPOTS.rest;
 
-    const drawShadow = (cx, y, w) => {
-      ctx.fillStyle = 'rgba(43, 27, 36, 0.35)';
-      ctx.fillRect(Math.floor(cx - w / 2), y - 2, w, 4);
-    };
-
-    const drawHeroAt = (hx, hy, poseKey, flip, alpha = 1) => {
+    const drawHeroAtLogical = (hx, hy, poseKey, flip, alpha = 1) => {
       const heroFrames = manifest.hero?.poses?.[poseKey] || manifest.hero?.poses?.idle || [0, 1, 2, 3];
       const t = save?.reduceMotion ? 0 : performance.now() / 1000;
       const fps = poseKey === 'walk' ? 8 : poseKey === 'attack' ? 9 : poseKey === 'rest' ? 2 : 4;
       const fr = save?.reduceMotion ? heroFrames[0] : heroFrames[Math.floor(t * fps) % heroFrames.length];
-
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      if (flip) {
-        ctx.translate(Math.floor(hx + 16), Math.floor(hy - 27));
-        ctx.scale(-1, 1);
-      } else {
-        ctx.translate(Math.floor(hx - 16), Math.floor(hy - 27));
-      }
-      const layers = [
-        manifest.hero?.body,
-        manifest.hero?.layers?.[activeEquipped.style],
-        manifest.hero?.layers?.[activeEquipped.outfit],
-        manifest.hero?.layers?.[activeEquipped.hat],
-        manifest.hero?.layers?.[activeEquipped.weapon],
-      ];
-      for (const src of layers) {
-        const img = src ? manifest._images[src] : null;
-        if (img) {
-          ctx.drawImage(img, fr * 32, 0, 32, 32, 0, 0, 32, 32);
-        }
-      }
-      ctx.restore();
+      drawSceneHero(ctx, manifest, activeEquipped, fr, hx * S, hy * S, flip, 118, alpha);
     };
 
     const render = (now) => {
@@ -350,7 +333,7 @@ export default function InteriorScene({
       lastTs = now;
       const t = save?.reduceMotion ? 0 : now / 1000;
 
-      // Movement update
+      // Movement update (logical 0..480 space)
       let moving = false;
       const speed = 135;
       if (keysRef.current.left) {
@@ -358,7 +341,7 @@ export default function InteriorScene({
         facingRef.current = -1;
         moving = true;
       } else if (keysRef.current.right) {
-        heroXRef.current = Math.min(420, heroXRef.current + speed * dt);
+        heroXRef.current = Math.min(425, heroXRef.current + speed * dt);
         facingRef.current = 1;
         moving = true;
       } else if (walkTargetRef.current !== null) {
@@ -373,12 +356,12 @@ export default function InteriorScene({
         }
       }
 
-      const desiredPetX = heroXRef.current - facingRef.current * 36;
+      const desiredPetX = heroXRef.current - facingRef.current * 38;
       petXRef.current += (desiredPetX - petXRef.current) * Math.min(1, dt * 6);
 
       // Nearest hotspot check
       let bestSpot = null;
-      let bestDist = 46;
+      let bestDist = 48;
       for (const sp of spots) {
         const d = Math.abs(heroXRef.current - sp.x);
         if (d < bestDist) {
@@ -388,47 +371,98 @@ export default function InteriorScene({
       }
       setNearSpot((prev) => (prev?.id === bestSpot?.id ? prev : bestSpot));
 
-      // 1. Background Interior Backdrop
+      // 1. Background Interior Backdrop (960x448)
       ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
       const bgImg = manifest._images[manifest.interiors?.[interiorKey]];
       if (bgImg) {
+        ctx.imageSmoothingEnabled = isHiBitInt;
+        if (isHiBitInt) ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(bgImg, 0, 0, CANVAS_W, CANVAS_H);
       }
 
-      // 2. Scene-specific animated props
+      // 2. Scene-specific animated lighting & props
       if (type === 'rest') {
-        // Animated fireplace flames (x=342..370, y=118..148)
-        const flick = save?.reduceMotion ? 0 : Math.floor(t * 8) % 3;
-        const fh = 10 + flick * 3;
-        ctx.fillStyle = '#ff923e';
-        ctx.fillRect(344, 148 - fh, 24, fh);
-        ctx.fillStyle = '#ffd269';
-        ctx.fillRect(348 + (flick % 2), 148 - fh + 3, 16, fh - 3);
-        ctx.fillStyle = '#fff8eb';
-        ctx.fillRect(353, 148 - Math.max(4, fh - 6), 6, 4);
+        if (isHiBitInt) {
+          // Hi-Bit Cozy Lighting: Warm radial hearth firelight + rising embers + sunlit window beam + cider steam
+          ctx.save();
+          ctx.globalCompositeOperation = 'screen';
+          const pulse = save?.reduceMotion ? 0.22 : 0.18 + Math.sin(t * 7.5) * 0.04 + Math.cos(t * 13) * 0.02;
+          const fireGrad = ctx.createRadialGradient(666, 312, 8, 666, 312, 135);
+          fireGrad.addColorStop(0, `rgba(255, 196, 98, ${(pulse * 1.35).toFixed(3)})`);
+          fireGrad.addColorStop(0.5, `rgba(255, 132, 48, ${(pulse * 0.7).toFixed(3)})`);
+          fireGrad.addColorStop(1, 'rgba(255, 110, 30, 0)');
+          ctx.fillStyle = fireGrad;
+          ctx.fillRect(520, 175, 290, 265);
 
-        // Warm tea steam pixels above teapot
-        if (!save?.reduceMotion) {
-          for (let i = 0; i < 3; i += 1) {
-            const ph = (t * 0.9 + i * 0.33) % 1;
-            ctx.fillStyle = `rgba(255, 248, 235, ${(1 - ph) * 0.85})`;
-            ctx.fillRect(
-              Math.floor(166 + Math.sin(ph * 6 + i) * 3),
-              Math.floor(114 - ph * 14),
-              3,
-              3
-            );
+          // Diagonal sunlight shaft streaming from orchard window onto round green rug
+          const winPulse = save?.reduceMotion ? 0.12 : 0.10 + (Math.sin(t * 1.1) + 1) * 0.025;
+          const sunGrad = ctx.createLinearGradient(460, 120, 520, 410);
+          sunGrad.addColorStop(0, `rgba(255, 246, 196, ${winPulse.toFixed(3)})`);
+          sunGrad.addColorStop(1, 'rgba(255, 246, 196, 0)');
+          ctx.fillStyle = sunGrad;
+          ctx.beginPath();
+          ctx.moveTo(432, 130);
+          ctx.lineTo(548, 130);
+          ctx.lineTo(610, 412);
+          ctx.lineTo(445, 412);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+
+          if (!save?.reduceMotion) {
+            // Tiny glowing hearth embers
+            for (let i = 0; i < 4; i += 1) {
+              const ep = (t * 0.85 + i * 0.25) % 1;
+              ctx.fillStyle = `rgba(255, 224, 130, ${(1 - ep) * 0.9})`;
+              ctx.fillRect(
+                Math.round(654 + Math.sin(ep * 7 + i) * 12 + i * 5),
+                Math.round(318 - ep * 36),
+                3,
+                3
+              );
+            }
+            // Warm apple cider steam wisps above pitcher (x~374, y~246)
+            for (let i = 0; i < 3; i += 1) {
+              const ph = (t * 0.85 + i * 0.33) % 1;
+              ctx.fillStyle = `rgba(255, 250, 240, ${(1 - ph) * 0.68})`;
+              ctx.beginPath();
+              ctx.arc(374 + Math.sin(ph * 6 + i) * 5, 244 - ph * 26, 3 + ph * 2, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            // Floating golden dust motes in window sunbeam
+            for (let i = 0; i < 6; i += 1) {
+              const mx = Math.round(448 + ((i * 23 + Math.sin(t * 1.4 + i) * 14) % 130));
+              const my = Math.round(160 + ((i * 39 + t * 10) % 220));
+              ctx.fillStyle = 'rgba(255, 248, 205, 0.72)';
+              ctx.fillRect(mx, my, 3, 3);
+            }
+          }
+        } else {
+          // Legacy procedural interior fireplace & tea steam scaled 2x
+          const flick = save?.reduceMotion ? 0 : Math.floor(t * 8) % 3;
+          const fh = (10 + flick * 3) * S;
+          ctx.fillStyle = '#ff923e';
+          ctx.fillRect(344 * S, 148 * S - fh, 24 * S, fh);
+          ctx.fillStyle = '#ffd269';
+          ctx.fillRect((348 + (flick % 2)) * S, 148 * S - fh + 6, 16 * S, fh - 6);
+          ctx.fillStyle = '#fff8eb';
+          ctx.fillRect(353 * S, 148 * S - Math.max(8, fh - 12), 6 * S, 4 * S);
+
+          if (!save?.reduceMotion) {
+            for (let i = 0; i < 3; i += 1) {
+              const ph = (t * 0.9 + i * 0.33) % 1;
+              ctx.fillStyle = `rgba(255, 248, 235, ${(1 - ph) * 0.85})`;
+              ctx.fillRect(
+                Math.floor((166 + Math.sin(ph * 6 + i) * 3) * S),
+                Math.floor((114 - ph * 14) * S),
+                6,
+                6
+              );
+            }
           }
         }
-
-        // Window mini weather shimmer
-        if (!save?.reduceMotion) {
-          ctx.fillStyle = 'rgba(255, 248, 235, 0.7)';
-          const wx = 250 + Math.floor((t * 14) % 52);
-          ctx.fillRect(wx, 58 + (Math.floor(t * 4) % 16), 2, 2);
-        }
       } else if (type === 'wardrobe') {
-        // Full-length mirror reflection inside (x=216..264, y=56..148)
+        // Full-length mirror reflection inside (logical x=218..262, y=58..146)
         const mirrorPose =
           heroPoseOverrideRef.current.until > now && heroPoseOverrideRef.current.pose
             ? heroPoseOverrideRef.current.pose
@@ -437,44 +471,40 @@ export default function InteriorScene({
               : MIRROR_POSES[mirrorPoseIdxRef.current];
         ctx.save();
         ctx.beginPath();
-        ctx.rect(218, 58, 44, 88);
+        ctx.rect(218 * S, 58 * S, 44 * S, 88 * S);
         ctx.clip();
-        drawHeroAt(240, 128, mirrorPose, facingRef.current === 1, 0.42);
+        drawHeroAtLogical(240, 134, mirrorPose, facingRef.current === 1, 0.42);
         ctx.restore();
 
-        // Gentle sparkle on mirror glass
         if (!save?.reduceMotion && Math.floor(t * 3) % 2 === 0) {
           ctx.fillStyle = '#fff8eb';
-          ctx.fillRect(222, 66, 3, 3);
-          ctx.fillRect(254, 124, 2, 2);
+          ctx.fillRect(222 * S, 66 * S, 6, 6);
+          ctx.fillRect(254 * S, 124 * S, 4, 4);
         }
       } else if (type === 'pets') {
-        // Greenhouse floating sun-motes
         if (!save?.reduceMotion) {
           ctx.fillStyle = 'rgba(255, 245, 220, 0.68)';
-          for (let i = 0; i < 8; i += 1) {
-            const mx = Math.floor(70 + ((i * 53 + t * 8) % 340));
-            const my = Math.floor(42 + ((i * 31 + Math.sin(t * 2 + i) * 10) % 110));
-            ctx.fillRect(mx, my, 2, 2);
+          for (let i = 0; i < 10; i += 1) {
+            const mx = Math.floor((70 + ((i * 53 + t * 8) % 340)) * S);
+            const my = Math.floor((42 + ((i * 31 + Math.sin(t * 2 + i) * 10) % 110)) * S);
+            ctx.fillRect(mx, my, 4, 4);
           }
         }
 
-        // Bloomed flowers in soil planter (x=344..388, y=172)
         const bloomColors = ['#ffa2b2', '#ffd269', '#78a6e8'];
         for (let b = 0; b < flowerBloomRef.current; b += 1) {
-          const fx = 346 + b * 14;
+          const fx = (346 + b * 14) * S;
           ctx.fillStyle = '#44944c';
-          ctx.fillRect(fx + 2, 169, 2, 7);
+          ctx.fillRect(fx + 4, 169 * S, 4, 14);
           ctx.fillStyle = bloomColors[b % bloomColors.length];
-          ctx.fillRect(fx, 164, 6, 5);
+          ctx.fillRect(fx, 164 * S, 12, 10);
           ctx.fillStyle = '#fff8eb';
-          ctx.fillRect(fx + 2, 166, 2, 2);
+          ctx.fillRect(fx + 4, 166 * S, 4, 4);
         }
 
-        // Hanging Wind Chime sway
         if (!save?.reduceMotion && chimeUntilRef.current > now) {
           ctx.fillStyle = '#ffd269';
-          ctx.fillRect(320 + Math.round(Math.sin(t * 18) * 3), 46, 14, 3);
+          ctx.fillRect((320 + Math.round(Math.sin(t * 18) * 3)) * S, 46 * S, 28, 6);
         }
 
         // Locked Eggs in Left Straw Nest + Unlocked Pets Roaming Central Meadow
@@ -488,25 +518,23 @@ export default function InteriorScene({
           const isSelected = currentSelectedPet === p.id;
 
           if (!unlocked) {
-            const ex = 62 + eggSlot * 22;
-            const ey = 172;
+            const ex = (62 + eggSlot * 22) * S;
+            const ey = 174 * S;
             eggSlot += 1;
-            const eggImg = manifest._images[pInfo.egg];
             const eFr = save?.reduceMotion ? 0 : Math.floor(t * 3 + eggSlot) % 4;
             if (isSelected) {
               ctx.fillStyle = 'rgba(255, 214, 72, 0.5)';
-              ctx.fillRect(ex - 11, ey - 3, 22, 5);
+              ctx.beginPath();
+              ctx.ellipse(ex, ey, 22, 6, 0, 0, Math.PI * 2);
+              ctx.fill();
             }
-            if (eggImg) {
-              ctx.drawImage(eggImg, eFr * 24, 0, 24, 24, ex - 12, ey - 20, 24, 24);
-            }
+            drawScenePet(ctx, manifest, p.id, 'egg', eFr, ex, ey, false, 56);
           } else {
             const st = getPetStage(pState.xp || 0);
-            const pImg = manifest._images[pInfo[`s${st}`]];
             const basePx = 165 + petSlot * 36;
             const wander = save?.reduceMotion ? 0 : Math.round(Math.sin(t * 1.1 + petSlot * 1.7) * 14);
-            const px = basePx + wander;
-            const py = FLOOR_Y - (petSlot % 2 === 0 ? 2 : 6);
+            const px = (basePx + wander) * S;
+            const py = (FLOOR_Y - (petSlot % 2 === 0 ? 2 : 6)) * S;
             petSlot += 1;
 
             const isCheering = (petCheerUntilRef.current[p.id] || 0) > now;
@@ -516,31 +544,22 @@ export default function InteriorScene({
               ? poseArr[0]
               : poseArr[Math.floor(t * (isCheering ? 6 : 4) + petSlot) % poseArr.length];
 
-            drawShadow(px, py, 16);
+            drawSoftShadow(ctx, px, py, 20, 4, 0.32);
             if (isSelected) {
               ctx.fillStyle = 'rgba(255, 214, 72, 0.55)';
-              ctx.fillRect(px - 10, py - 2, 20, 3);
+              ctx.beginPath();
+              ctx.ellipse(px, py, 24, 5, 0, 0, Math.PI * 2);
+              ctx.fill();
             }
-            if (pImg) {
-              ctx.save();
-              const faceLeft = Math.cos(t * 1.1 + petSlot * 1.7) < 0;
-              if (faceLeft && !save?.reduceMotion) {
-                ctx.translate(px + 12, py - 20);
-                ctx.scale(-1, 1);
-                ctx.drawImage(pImg, pFr * 24, 0, 24, 24, 0, 0, 24, 24);
-              } else {
-                ctx.drawImage(pImg, pFr * 24, 0, 24, 24, px - 12, py - 20, 24, 24);
-              }
-              ctx.restore();
-            }
+            const faceLeft = !save?.reduceMotion && Math.cos(t * 1.1 + petSlot * 1.7) < 0;
+            drawScenePet(ctx, manifest, p.id, `s${st}`, pFr, px, py, faceLeft, 66);
 
-            // Active companion golden crown-star marker
             if (activePetId === p.id) {
-              const bobS = save?.reduceMotion ? 0 : Math.round(Math.sin(t * 4) * 2);
+              const bobS = save?.reduceMotion ? 0 : Math.round(Math.sin(t * 4) * 4);
               ctx.fillStyle = '#2b1b24';
-              ctx.fillRect(px - 3, py - 28 + bobS, 6, 6);
+              ctx.fillRect(px - 6, py - 66 + bobS, 12, 12);
               ctx.fillStyle = '#ffd269';
-              ctx.fillRect(px - 2, py - 27 + bobS, 4, 4);
+              ctx.fillRect(px - 4, py - 64 + bobS, 8, 8);
             }
           }
         }
@@ -551,14 +570,18 @@ export default function InteriorScene({
           const el = now - bThrow.startMs;
           if (el < 520) {
             const p = el / 520;
-            const bx = Math.floor(346 + (bThrow.targetX - 346) * p);
-            const by = Math.floor(148 + (bThrow.targetY - 148) * p - Math.sin(p * Math.PI) * 46);
+            const bx = Math.floor((346 + (bThrow.targetX - 346) * p) * S);
+            const by = Math.floor((148 + (bThrow.targetY - 148) * p - Math.sin(p * Math.PI) * 46) * S);
             ctx.fillStyle = '#2b1b24';
-            ctx.fillRect(bx - 4, by - 4, 8, 8);
+            ctx.beginPath();
+            ctx.arc(bx, by, 9, 0, Math.PI * 2);
+            ctx.fill();
             ctx.fillStyle = '#e05688';
-            ctx.fillRect(bx - 3, by - 3, 6, 6);
+            ctx.beginPath();
+            ctx.arc(bx, by, 7, 0, Math.PI * 2);
+            ctx.fill();
             ctx.fillStyle = '#70ce6c';
-            ctx.fillRect(bx - 2, by - 5, 4, 2);
+            ctx.fillRect(bx - 4, by - 10, 8, 4);
           } else {
             spawnBurst(
               bThrow.targetX,
@@ -573,24 +596,23 @@ export default function InteriorScene({
         }
       }
 
-      // 3. Companion Pet (in rest & wardrobe rooms; pets room renders all pets in meadow)
+      // 3. Companion Pet (in rest & wardrobe rooms)
       if (type !== 'pets') {
-        const petInfo = manifest.pets?.[activePetId];
-        const petImg = petInfo ? manifest._images[petInfo[`s${activePetStage}`]] : null;
-        if (petImg) {
-          const pFr = save?.reduceMotion ? 0 : Math.floor(t * 5) % 4;
-          const hop = save?.reduceMotion ? 0 : Math.round(Math.abs(Math.sin(t * 4)) * -2);
-          drawShadow(petXRef.current, FLOOR_Y, 16);
-          ctx.save();
-          if (facingRef.current === -1) {
-            ctx.translate(Math.floor(petXRef.current + 12), FLOOR_Y - 20 + hop);
-            ctx.scale(-1, 1);
-            ctx.drawImage(petImg, pFr * 24, 0, 24, 24, 0, 0, 24, 24);
-          } else {
-            ctx.drawImage(petImg, pFr * 24, 0, 24, 24, Math.floor(petXRef.current - 12), FLOOR_Y - 20 + hop, 24, 24);
-          }
-          ctx.restore();
-        }
+        const pFr = save?.reduceMotion ? 0 : Math.floor(t * 5) % 4;
+        const hop = save?.reduceMotion ? 0 : Math.round(Math.abs(Math.sin(t * 4)) * -5);
+        const px = Math.round(petXRef.current * S);
+        drawSoftShadow(ctx, px, FLOOR_Y_PX, 20, 4, 0.32);
+        drawScenePet(
+          ctx,
+          manifest,
+          activePetId,
+          `s${activePetStage}`,
+          pFr,
+          px,
+          FLOOR_Y_PX + hop,
+          facingRef.current === -1,
+          70
+        );
       }
 
       // 4. Hero Sprite
@@ -604,11 +626,11 @@ export default function InteriorScene({
               ? MIRROR_POSES[mirrorPoseIdxRef.current]
               : 'idle';
       const heroDrawY = activePose === 'rest' ? FLOOR_Y - 26 : FLOOR_Y;
-      const heroDrawX = activePose === 'rest' ? 84 : heroXRef.current;
+      const heroDrawX = activePose === 'rest' ? 92 : heroXRef.current;
       if (activePose !== 'rest') {
-        drawShadow(heroDrawX, FLOOR_Y, 20);
+        drawSoftShadow(ctx, heroDrawX * S, FLOOR_Y_PX, 28, 5, 0.38);
       }
-      drawHeroAt(heroDrawX, heroDrawY, activePose, facingRef.current === -1, 1);
+      drawHeroAtLogical(heroDrawX, heroDrawY, activePose, facingRef.current === -1, 1);
 
       // 5. Pixel Burst FX Particles
       const alive = [];
@@ -616,22 +638,22 @@ export default function InteriorScene({
         const age = now - pt.born;
         if (age < pt.life) {
           const sec = age / 1000;
-          const px = Math.floor(pt.x + pt.vx * sec);
-          const py = Math.floor(pt.y + pt.vy * sec + 36 * sec * sec);
+          const px = Math.floor((pt.x + pt.vx * sec) * S);
+          const py = Math.floor((pt.y + pt.vy * sec + 36 * sec * sec) * S);
           ctx.fillStyle = pt.col;
-          ctx.fillRect(px, py, 3, 3);
+          ctx.fillRect(px, py, 6, 6);
           alive.push(pt);
         }
       }
       fxBurstRef.current = alive;
 
-      // 6. Subtle Glowing Exit Arrow at Door
-      const exitBob = save?.reduceMotion ? 0 : Math.round(Math.sin(t * 4) * 2);
-      const ex = type === 'rest' ? 416 : 422;
+      // 6. Subtle Glowing Exit Indicator at Door
+      const exitBob = save?.reduceMotion ? 0 : Math.round(Math.sin(t * 4) * 4);
+      const ex = (type === 'rest' ? 422 : 422) * S;
       ctx.fillStyle = '#2b1b24';
-      ctx.fillRect(ex - 5, 146 + exitBob, 10, 8);
+      ctx.fillRect(ex - 9, 148 * S + exitBob, 18, 14);
       ctx.fillStyle = '#ffd269';
-      ctx.fillRect(ex - 4, 147 + exitBob, 8, 6);
+      ctx.fillRect(ex - 7, 149 * S + exitBob, 14, 10);
 
       if (!save?.reduceMotion) {
         rafId = requestAnimationFrame(render);
@@ -659,8 +681,8 @@ export default function InteriorScene({
     if (!canvas) return { x: 0, y: 0 };
     const rect = canvas.getBoundingClientRect();
     return {
-      x: ((e.clientX - rect.left) / rect.width) * CANVAS_W,
-      y: ((e.clientY - rect.top) / rect.height) * CANVAS_H,
+      x: ((e.clientX - rect.left) / rect.width) * LOGICAL_W,
+      y: ((e.clientY - rect.top) / rect.height) * LOGICAL_H,
     };
   };
 
@@ -676,7 +698,7 @@ export default function InteriorScene({
         if (!unlocked) {
           const ex = 62 + eggIdx * 22;
           eggIdx += 1;
-          if (Math.abs(x - ex) <= 13 && y >= 144 && y <= 186) {
+          if (Math.abs(x - ex) <= 13 && y >= 144 && y <= 194) {
             playSfx('tap');
             onSelectPet?.(p.id);
             return;
@@ -684,7 +706,7 @@ export default function InteriorScene({
         } else {
           const basePx = 165 + petIdx * 36;
           petIdx += 1;
-          if (Math.abs(x - basePx) <= 22 && y >= 146 && y <= 198) {
+          if (Math.abs(x - basePx) <= 22 && y >= 146 && y <= 204) {
             playSfx('pet');
             petCheerUntilRef.current[p.id] = performance.now() + 1400;
             spawnBurst(basePx, FLOOR_Y - 18, ['#ee5656', '#ffa2b2', '#ffd269'], 8);
@@ -706,7 +728,7 @@ export default function InteriorScene({
     }
 
     // Walk hero inside room floor
-    walkTargetRef.current = Math.max(60, Math.min(420, x));
+    walkTargetRef.current = Math.max(60, Math.min(425, x));
     playSfx('tap');
   };
 
@@ -751,7 +773,7 @@ export default function InteriorScene({
           onClick={handleCanvasClick}
           onMouseMove={handleCanvasMove}
           onMouseLeave={() => setHoverLabel(null)}
-          className="world-canvas pixel-art"
+          className="world-canvas hibit-canvas"
           aria-label={`${titleText} 互動場景`}
         />
 
