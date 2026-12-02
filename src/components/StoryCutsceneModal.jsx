@@ -156,6 +156,7 @@ export default function StoryCutsceneModal({
       title={title}
       iconName="book"
       maxWidth="720px"
+      lightDismiss={false}
     >
       {currentPage && (
         <div className="cutscene-box">
@@ -230,7 +231,7 @@ export default function StoryCutsceneModal({
 
               <button
                 type="button"
-                className="pixel-btn pixel-btn-md pixel-btn-primary"
+                className="pixel-btn pixel-btn-sm pixel-btn-primary"
                 onClick={handleNext}
               >
                 <PixelIcon name={isLastPage ? 'check' : 'play'} size={18} />

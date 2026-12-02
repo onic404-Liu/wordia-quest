@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   HeroSpriteCanvas,
   PetSpriteCanvas,
@@ -31,7 +31,20 @@ export default function TitleScreen({
     setConfirmReset(false);
   }, [activeSlotId, save.heroName]);
 
-  const slotSummaries = listSlotSummaries();
+  // Memoize slotSummaries so typing heroName does not re-parse localStorage on every keystroke (CCGS P2-4)
+  const slotSummaries = useMemo(
+    () => listSlotSummaries(),
+    [
+      activeSlotId,
+      accountsMeta,
+      save.level,
+      save.heroName,
+      save.collectedWords.length,
+      save.difficulty,
+      save.equipped,
+    ]
+  );
+
   const activePetState = save.pets?.[save.activePetId] || { unlocked: true, xp: 0 };
   const petStage = getPetStage(activePetState.xp || 0);
   const hasProgress =
@@ -40,7 +53,7 @@ export default function TitleScreen({
   // Live animated pixel title panorama canvas (480x160)
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || !manifest?._images) return;
+    if (!canvas || !manifest?._images) return undefined;
     const ctx = canvas.getContext('2d');
     ctx.imageSmoothingEnabled = false;
     let rafId = 0;
@@ -61,16 +74,16 @@ export default function TitleScreen({
         ctx.drawImage(bg, pan, 0, 480, 224, 0, 0, 480, 160);
       }
 
-      // Chimney smoke pixels on left cottage area
       for (let i = 0; i < 3; i += 1) {
         const phase = (t * 0.8 + i * 0.33) % 1;
         const sx = 96 + Math.sin(phase * 5) * 4;
         const sy = 36 - phase * 24;
-        ctx.fillStyle = `rgba(255, 248, 235, ${(1 - phase) * 0.75})`;
+        ctx.globalAlpha = (1 - phase) * 0.75;
+        ctx.fillStyle = '#fff8eb';
         ctx.fillRect(Math.floor(sx), Math.floor(sy), 6, 4);
       }
+      ctx.globalAlpha = 1;
 
-      // Floating orchard petals
       ctx.fillStyle = '#ffa2b2';
       for (const pt of petals) {
         const px = Math.floor((pt.x + t * pt.sp) % 480);
@@ -87,14 +100,24 @@ export default function TitleScreen({
     return () => cancelAnimationFrame(rafId);
   }, [manifest, save.reduceMotion]);
 
+  const flushHeroNameIfChanged = () => {
+    const cleanName = heroName.trim() || '拼字小勇者';
+    if (cleanName !== save.heroName) {
+      onUpdateSave({ heroName: cleanName });
+    }
+    return cleanName;
+  };
+
   const handleStart = () => {
     unlockAudio();
     playSfx('victory');
-    const cleanName = heroName.trim() || '拼字小勇者';
-    onUpdateSave({ heroName: cleanName });
-    speakChinese('歡迎來到單字王國大冒險！一起出發吧！', {
-      slow: save.speechSlow,
-    });
+    flushHeroNameIfChanged();
+    // Only speak greeting if prologue has already been seen, avoiding 50ms speech cutoff!
+    if (save.seenStories?.includes('prologue')) {
+      speakChinese('歡迎回到單字王國大冒險！一起出發吧！', {
+        slow: save.speechSlow,
+      });
+    }
     onStart();
   };
 
@@ -127,7 +150,7 @@ export default function TitleScreen({
             <PixelIcon name="crown" size={28} />
             <div>
               <h1 className="title-main-h1">單字王國大冒險 2.0</h1>
-              <p className="title-sub-en">WORDIA QUEST : 16-BIT ENGLISH RPG</p>
+              <p className="title-sub-en en-latin">WORDIA QUEST : 16-BIT ENGLISH RPG</p>
             </div>
             <PixelIcon name="sparkle" size={28} />
           </div>
@@ -145,10 +168,11 @@ export default function TitleScreen({
               className="pixel-btn pixel-btn-xs"
               onClick={() => {
                 playSfx('tap');
+                flushHeroNameIfChanged();
                 setAccountOpen(true);
               }}
             >
-              管理全部檔案
+              管理與改名
             </button>
           </div>
           <div className="title-slot-pills">
@@ -156,10 +180,12 @@ export default function TitleScreen({
               <button
                 key={slot.id}
                 type="button"
+                aria-pressed={slot.id === activeSlotId}
                 className={`title-slot-chip pixel-subpanel ${slot.id === activeSlotId ? 'is-active' : ''}`}
                 onClick={() => {
                   if (slot.id === activeSlotId) return;
                   playSfx('tap');
+                  flushHeroNameIfChanged();
                   onSwitchSlot(slot.id);
                 }}
               >
@@ -196,48 +222,91 @@ export default function TitleScreen({
               maxLength={14}
               value={heroName}
               onChange={(e) => setHeroName(e.target.value)}
+              onBlur={flushHeroNameIfChanged}
               className="pixel-input"
               placeholder="輸入你的勇者名稱"
             />
+            <div className="pixel-tabs">
+              <button
+                type="button"
+                aria-pressed={Boolean(save.zhuyinEnabled)}
+                className={`pixel-btn pixel-btn-sm ${save.zhuyinEnabled ? 'pixel-btn-gold' : ''}`}
+                onClick={() => {
+                  unlockAudio();
+                  playSfx('tap');
+                  const next = !save.zhuyinEnabled;
+                  onUpdateSave({ zhuyinEnabled: next });
+                  speakChinese(next ? '已開啟注音符號顯示！' : '已切換為一般國字顯示。', {
+                    slow: save.speechSlow,
+                  });
+                }}
+              >
+                <PixelIcon name="book" size={18} />
+                <span>ㄅㄆㄇㄈ 注音顯示：{save.zhuyinEnabled ? '開啟中' : '關閉'}</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={Boolean(save.speechSlow)}
+                className={`pixel-btn pixel-btn-sm ${save.speechSlow ? 'pixel-btn-secondary' : ''}`}
+                onClick={() => {
+                  unlockAudio();
+                  playSfx('tap');
+                  onUpdateSave({ speechSlow: !save.speechSlow });
+                }}
+              >
+                <PixelIcon name={save.speechSlow ? 'turtle' : 'speaker'} size={18} />
+                <span>發音速度：{save.speechSlow ? '慢速清晰' : '正常語速'}</span>
+              </button>
+            </div>
             <p className="hint-note">
-              沈默魔王帶走了五顆詞彙水晶！與精靈夥伴一起探索村莊與室內小屋，用聽力、拼字與句型找回單字吧！
+              沈默魔王帶走了五顆詞彙水晶！低年級小朋友可開啟「ㄅㄆㄇㄈ 注音顯示」，聽語音輕鬆學滿 100 個單字！
             </p>
           </section>
 
           <section className="title-section">
             <div className="field-label">
               <PixelIcon name="book" size={20} />
-              <span>選擇年級難度（隨時可切換）</span>
+              <span>選擇年級難度（隨時可切換，皆可收齊 100 單字）</span>
             </div>
             <div className="grade-cards">
               <button
                 type="button"
-                className={`grade-card ${save.difficulty === 'high' ? 'is-active' : ''}`}
-                onClick={() => {
-                  playSfx('tap');
-                  onUpdateSave({ difficulty: 'high' });
-                }}
-              >
-                <div className="grade-card-head">
-                  <PixelIcon name="bolt" size={22} />
-                  <strong>中高年級實戰 (3-6 年級)</strong>
-                </div>
-                <p>4 選項挑戰、完整字母拼寫、句型填空與進階詞彙</p>
-              </button>
-
-              <button
-                type="button"
+                aria-pressed={save.difficulty === 'low'}
                 className={`grade-card ${save.difficulty === 'low' ? 'is-active' : ''}`}
                 onClick={() => {
+                  unlockAudio();
                   playSfx('tap');
-                  onUpdateSave({ difficulty: 'low' });
+                  onUpdateSave({ difficulty: 'low', zhuyinEnabled: true });
+                  speakChinese('已選擇一到二年級啟蒙模式，並自動開啟注音輔助！', {
+                    slow: save.speechSlow,
+                  });
                 }}
               >
                 <div className="grade-card-head">
                   <PixelIcon name="star" size={22} />
                   <strong>低年級啟蒙 (1-2 年級)</strong>
                 </div>
-                <p>短單字優先、3 選項好認、拼字自動提示第 1 個字母</p>
+                <p>自動開啟注音、3 選項好辨識、拼字預填提示字母並附完整題幹語音</p>
+              </button>
+
+              <button
+                type="button"
+                aria-pressed={save.difficulty === 'high'}
+                className={`grade-card ${save.difficulty === 'high' ? 'is-active' : ''}`}
+                onClick={() => {
+                  unlockAudio();
+                  playSfx('tap');
+                  onUpdateSave({ difficulty: 'high' });
+                  speakChinese('已選擇三到六年級實戰模式！', {
+                    slow: save.speechSlow,
+                  });
+                }}
+              >
+                <div className="grade-card-head">
+                  <PixelIcon name="bolt" size={22} />
+                  <strong>中高年級實戰 (3-6 年級)</strong>
+                </div>
+                <p>4 選項挑戰、完整字母拼寫、句型護盾填空與英文分類實戰</p>
               </button>
             </div>
           </section>
@@ -269,7 +338,7 @@ export default function TitleScreen({
 
           {confirmReset && (
             <div className="reset-confirm-row">
-              <span>確定要清除目前檔案紀錄嗎？</span>
+              <span>確定要清除「{save.heroName}」紀錄嗎？（家長確認：3 + 4 = 7）</span>
               <button
                 type="button"
                 className="pixel-btn pixel-btn-sm pixel-btn-danger"
@@ -279,14 +348,14 @@ export default function TitleScreen({
                   onResetSlot(activeSlotId);
                 }}
               >
-                確定重置
+                答案是 7，確定重置
               </button>
               <button
                 type="button"
                 className="pixel-btn pixel-btn-sm"
                 onClick={() => setConfirmReset(false)}
               >
-                取消
+                取消保留
               </button>
             </div>
           )}
@@ -298,6 +367,8 @@ export default function TitleScreen({
         onClose={() => setAccountOpen(false)}
         activeSlotId={activeSlotId}
         accountsMeta={accountsMeta}
+        save={save}
+        onUpdateSave={onUpdateSave}
         onSwitchSlot={onSwitchSlot}
         onResetSlot={onResetSlot}
         reduceMotion={save.reduceMotion}

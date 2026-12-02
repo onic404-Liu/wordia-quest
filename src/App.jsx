@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { loadGameAssets, PixelIcon } from './art/spriteLoader.js';
-import { evaluateAchievements } from './data/achievements.js';
+import { applySaveTransition } from './gameplay/saveUpdater.js';
 import { bgmPlayer, playSfx, setSfxMuted, speakChinese } from './utils/audio.js';
 import {
+  getLastStorageError,
   loadAccountSystem,
   resetSlotSave,
   switchActiveSlot,
@@ -13,55 +14,105 @@ import AdventureScreen from './components/AdventureScreen.jsx';
 import BattleScreen from './components/BattleScreen.jsx';
 
 export default function App() {
-  const [accountState, setAccountState] = useState(() => loadAccountSystem());
-  const { meta: accountsMeta, activeSlotId, save } = accountState;
+  const [accountState, setAccountState] = useState(() => ({
+    ...loadAccountSystem(),
+    achQueue: [],
+  }));
+  const { meta: accountsMeta, activeSlotId, save, achQueue = [] } = accountState;
 
   const [screen, setScreen] = useState('title'); // 'title' | 'adventure' | 'battle'
   const [battleEnemy, setBattleEnemy] = useState(null);
   const [assetsReady, setAssetsReady] = useState(false);
-  const [achToast, setAchToast] = useState(null);
+  const [assetError, setAssetError] = useState(null);
+  const [storageWarning, setStorageWarning] = useState(() =>
+    accountState.save?._corruptBackupSaved
+      ? '偵測到先前存檔格式異常，已自動為您備份原始紀錄並建立安全新檔。'
+      : null
+  );
+
+  const retryLoadAssets = useCallback(() => {
+    setAssetError(null);
+    loadGameAssets()
+      .then(() => setAssetsReady(true))
+      .catch((err) => setAssetError(err?.message || '資源載入失敗，請檢查網路連線後重試。'));
+  }, []);
 
   useEffect(() => {
-    loadGameAssets().then(() => setAssetsReady(true));
+    retryLoadAssets();
+  }, [retryLoadAssets]);
+
+  // Apply Bopomofo Zhuyin font attribute onto root <html> so even top-layer <dialog> modals inherit it!
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.zhuyin = save.zhuyinEnabled ? 'on' : 'off';
+    }
+  }, [save.zhuyinEnabled]);
+
+  // Listen for OS prefers-reduced-motion changes dynamically
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined;
+    const mql = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange = (e) => {
+      setAccountState((prev) => ({
+        ...prev,
+        save: { ...prev.save, reduceMotion: Boolean(e.matches) },
+      }));
+    };
+    mql.addEventListener?.('change', onChange);
+    return () => mql.removeEventListener?.('change', onChange);
   }, []);
 
   // Persist current active slot strictly bound to activeSlotId
   useEffect(() => {
     setSfxMuted(save.sfxMuted);
     writeSlotSave(activeSlotId, save);
+    const writeErr = getLastStorageError();
+    if (writeErr) {
+      setStorageWarning('瀏覽器儲存空間不足或處於無痕限制模式，進度可能無法永久保存。');
+    }
   }, [activeSlotId, save]);
 
-  // Evaluate achievements whenever save changes; apply patch only if newly unlocked
-  useEffect(() => {
-    const { nextSave, newlyUnlocked } = evaluateAchievements(save);
-    if (newlyUnlocked.length > 0) {
-      setAccountState((prev) =>
-        prev.activeSlotId === activeSlotId ? { ...prev, save: nextSave } : prev
-      );
-      const firstAch = newlyUnlocked[0];
-      playSfx('evolve');
-      speakChinese(`恭喜解鎖成就：${firstAch.name}！`, { slow: save.speechSlow });
-      setAchToast(firstAch);
-    }
-  }, [save, activeSlotId]);
+  // Suppress achievement popups during active battle — celebrate once back on Adventure Map!
+  const achToast = screen === 'adventure' ? achQueue[0] || null : null;
+
+  const dismissFirstAchToast = useCallback(() => {
+    setAccountState((prev) => ({
+      ...prev,
+      achQueue: (prev.achQueue || []).slice(1),
+    }));
+  }, []);
 
   useEffect(() => {
     if (!achToast) return undefined;
-    const t = setTimeout(() => setAchToast(null), 4500);
+    playSfx('evolve');
+    // Priority 'low' ensures achievement voice queues AFTER any active English word pronunciation!
+    speakChinese(`恭喜解鎖成就：${achToast.name}！`, {
+      slow: save.speechSlow,
+      priority: 'low',
+    });
+    const t = setTimeout(dismissFirstAchToast, 4400);
     return () => clearTimeout(t);
-  }, [achToast]);
+  }, [achToast, save.speechSlow, dismissFirstAchToast]);
 
   useEffect(() => {
     return () => bgmPlayer.stop();
   }, []);
 
-  const updateSave = useCallback((patch) => {
+  // Central pure atomic save updater: evaluates achievements inside state transition (React 19 safe)
+  const updateSave = useCallback((patchOrUpdater) => {
     setAccountState((prev) => {
-      const nextSave = {
-        ...prev.save,
-        ...(typeof patch === 'function' ? patch(prev.save) : patch),
+      const { nextSave, newlyUnlocked } = applySaveTransition(prev.save, patchOrUpdater);
+      if (newlyUnlocked.length === 0) {
+        return { ...prev, save: nextSave };
+      }
+      const prevQ = prev.achQueue || [];
+      const existingIds = new Set(prevQ.map((a) => a.id));
+      const fresh = newlyUnlocked.filter((a) => !existingIds.has(a.id));
+      return {
+        ...prev,
+        save: nextSave,
+        achQueue: fresh.length > 0 ? [...prevQ, ...fresh] : prevQ,
       };
-      return { ...prev, save: nextSave };
     });
   }, []);
 
@@ -69,7 +120,7 @@ export default function App() {
     bgmPlayer.stop();
     setBattleEnemy(null);
     const result = switchActiveSlot(targetSlotId);
-    setAccountState(result);
+    setAccountState({ ...result, achQueue: [] });
     if (goTitleIfNew && !result.save?.seenStories?.includes('prologue')) {
       setScreen('title');
     }
@@ -83,6 +134,7 @@ export default function App() {
       meta,
       activeSlotId: prev.activeSlotId,
       save: prev.activeSlotId === targetSlotId ? freshSave : prev.save,
+      achQueue: prev.activeSlotId === targetSlotId ? [] : prev.achQueue || [],
     }));
   }, []);
 
@@ -91,7 +143,20 @@ export default function App() {
       <div className="loading-screen">
         <div className="pixel-panel loading-card">
           <h1>單字王國大冒險 Wordia Quest</h1>
-          <p>正在載入 16-bit 像素王國精靈圖與建築畫卷...</p>
+          {assetError ? (
+            <>
+              <p className="gentle-feedback">{assetError}</p>
+              <button
+                type="button"
+                className="pixel-btn pixel-btn-primary"
+                onClick={retryLoadAssets}
+              >
+                重新載入像素資源
+              </button>
+            </>
+          ) : (
+            <p>正在載入 16-bit 像素王國精靈圖與建築畫卷...</p>
+          )}
         </div>
       </div>
     );
@@ -99,6 +164,20 @@ export default function App() {
 
   return (
     <>
+      {storageWarning && (
+        <div className="toast-banner pixel-panel" role="alert">
+          <PixelIcon name="hint" size={22} />
+          <span>{storageWarning}</span>
+          <button
+            type="button"
+            className="pixel-btn pixel-btn-xs"
+            onClick={() => setStorageWarning(null)}
+          >
+            知道了
+          </button>
+        </div>
+      )}
+
       {achToast && (
         <div className="achievement-toast pixel-panel" role="status" aria-live="polite">
           <PixelIcon name={achToast.icon || 'trophy'} size={28} />
@@ -109,7 +188,7 @@ export default function App() {
           <button
             type="button"
             className="pixel-btn pixel-btn-xs"
-            onClick={() => setAchToast(null)}
+            onClick={dismissFirstAchToast}
             aria-label="關閉成就通知"
           >
             <PixelIcon name="cross" size={14} />

@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useRef } from 'react';
 import { PixelIcon } from '../art/spriteLoader.js';
+import { stopSpeech } from '../utils/audio.js';
 
 export default function StoryDialog({
   open,
@@ -7,6 +8,7 @@ export default function StoryDialog({
   title,
   iconName = 'book',
   maxWidth = '860px',
+  lightDismiss = true,
   children,
 }) {
   const dialogRef = useRef(null);
@@ -22,10 +24,10 @@ export default function StoryDialog({
     }
   }, [open]);
 
-  // Fallback for browsers without native <dialog closedby="any">
+  // Fallback for browsers without native <dialog closedby="any"> when lightDismiss is enabled
   useEffect(() => {
     const dialog = dialogRef.current;
-    if (!dialog || 'closedBy' in HTMLDialogElement.prototype) return;
+    if (!lightDismiss || !dialog || 'closedBy' in HTMLDialogElement.prototype) return undefined;
 
     const outside = (e, dlg) => {
       const r = dlg.getBoundingClientRect();
@@ -33,10 +35,10 @@ export default function StoryDialog({
     };
     let pressedOutside = false;
     const onDown = (e) => {
-      pressedOutside = dialog.open && e.target === dialog && outside(e, dialog);
+      pressedOutside = dialog.open && outside(e, dialog);
     };
     const onUp = (e) => {
-      if (pressedOutside && dialog.open && e.target === dialog && outside(e, dialog)) {
+      if (pressedOutside && dialog.open && outside(e, dialog)) {
         dialog.close();
       }
       pressedOutside = false;
@@ -47,11 +49,12 @@ export default function StoryDialog({
       dialog.removeEventListener('pointerdown', onDown);
       dialog.removeEventListener('pointerup', onUp);
     };
-  }, []);
+  }, [lightDismiss]);
 
   const handleClose = () => {
     const dialog = dialogRef.current;
     if (dialog) dialog.returnValue = '';
+    stopSpeech();
     onClose?.();
   };
 
@@ -61,7 +64,7 @@ export default function StoryDialog({
       className="story-dialog"
       style={{ '--dialog-max-w': maxWidth }}
       aria-labelledby={titleId}
-      closedby="any"
+      closedby={lightDismiss ? 'any' : 'closerequest'}
       onClose={handleClose}
     >
       <div className="story-dialog-inner">

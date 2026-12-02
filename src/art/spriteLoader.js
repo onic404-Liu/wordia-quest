@@ -13,6 +13,7 @@ const tickListeners = new Set();
 function startSharedTickerIfNeeded() {
   if (sharedTimerId !== null || tickListeners.size === 0) return;
   sharedTimerId = setInterval(() => {
+    if (typeof document !== 'undefined' && document.hidden) return;
     sharedTick += 1;
     for (const cb of tickListeners) {
       cb(sharedTick);
@@ -42,15 +43,24 @@ export function useSharedTick(active = true) {
   return active ? tick : 0;
 }
 
-export function loadImage(src) {
+export function loadImage(src, retries = 1) {
   if (!src) return Promise.resolve(null);
   if (imageCache.has(src)) return imageCache.get(src);
-  const p = new Promise((resolve) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
-    img.src = src;
-  });
+  const attemptLoad = (remaining) =>
+    new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => {
+        if (remaining > 0) {
+          setTimeout(() => resolve(attemptLoad(remaining - 1)), 250);
+        } else {
+          imageCache.delete(src);
+          resolve(null);
+        }
+      };
+      img.src = src;
+    });
+  const p = attemptLoad(retries);
   imageCache.set(src, p);
   return p;
 }
@@ -59,9 +69,13 @@ export async function loadGameAssets() {
   if (manifestCache) return manifestCache;
   if (!manifestPromise) {
     manifestPromise = fetch('/assets/manifest.json')
-      .then((res) => res.json())
+      .then((res) => {
+        if (!res.ok) {
+          throw new Error(`Manifest HTTP ${res.status}`);
+        }
+        return res.json();
+      })
       .then(async (manifest) => {
-        manifestCache = manifest;
         const urls = new Set([
           ...Object.values(manifest.backgrounds || {}),
           ...Object.values(manifest.interiors || {}),
@@ -83,7 +97,12 @@ export async function loadGameAssets() {
           })
         );
         manifest._images = Object.fromEntries(loadedPairs);
+        manifestCache = manifest;
         return manifest;
+      })
+      .catch((err) => {
+        manifestPromise = null;
+        throw err;
       });
   }
   return manifestPromise;
@@ -165,9 +184,26 @@ export function PixelWordIcon({ wordId, size = 48, className = '', alt = '' }) {
 
 function useFrameIndex(frameCount, fps, paused) {
   const active = !paused && frameCount > 1;
-  const tick = useSharedTick(active);
-  if (!active) return 0;
-  return Math.floor((tick * TICK_MS * fps) / 1000) % frameCount;
+  const [frameIdx, setFrameIdx] = useState(0);
+  useEffect(() => {
+    if (!active) {
+      setFrameIdx(0);
+      return undefined;
+    }
+    const compute = (t) => Math.floor((t * TICK_MS * fps) / 1000) % frameCount;
+    setFrameIdx(compute(sharedTick));
+    const listener = (nextTick) => {
+      const next = compute(nextTick);
+      setFrameIdx((prev) => (prev === next ? prev : next));
+    };
+    tickListeners.add(listener);
+    startSharedTickerIfNeeded();
+    return () => {
+      tickListeners.delete(listener);
+      stopSharedTickerIfEmpty();
+    };
+  }, [active, frameCount, fps]);
+  return active ? frameIdx : 0;
 }
 
 export function HeroSpriteCanvas({

@@ -219,16 +219,14 @@ export const EXTRA_LOW_SENTENCES = [
  */
 export const SAFE_CATEGORY_GROUPS = {
   edible: ['fruit', 'food'],
-  environment: ['weather', 'nature', 'sky'],
-  peopleRole: ['family', 'job', 'fantasy'],
+  environment: ['weather', 'nature', 'sky', 'time'],
+  peopleRole: ['family', 'job', 'fantasy', 'animal'],
+  positiveMind: ['feeling', 'sky', 'treasure'],
+  buildingPlace: ['place', 'fantasy'],
   color: ['color'],
   number: ['number'],
-  animal: ['animal'],
-  school: ['school'],
+  school: ['school', 'treasure'],
   action: ['action'],
   body: ['body'],
-  place: ['place'],
-  transport: ['transport'],
-  treasure: ['treasure'],
-  feeling: ['feeling'],
+  transport: ['transport', 'time'],
 };

@@ -5,7 +5,6 @@ import {
   ACHIEVEMENTS,
   ACHIEVEMENT_CATEGORIES,
   claimAchievement,
-  evaluateAchievements,
 } from '../data/achievements.js';
 import { WARDROBE_ITEMS } from '../data/itemsAndPets.js';
 import { playSfx, speakChinese } from '../utils/audio.js';
@@ -14,20 +13,11 @@ export default function AchievementModal({ open, onClose, save, onUpdateSave }) 
   const [activeCat, setActiveCat] = useState('all');
   const [bannerMsg, setBannerMsg] = useState('');
 
-  // Clear banner only when modal opens; keep achievement unlock state synced
   useEffect(() => {
     if (open) {
       setBannerMsg('');
     }
   }, [open]);
-
-  useEffect(() => {
-    if (!open || !save) return;
-    const { nextSave, newlyUnlocked } = evaluateAchievements(save);
-    if (newlyUnlocked.length > 0) {
-      onUpdateSave(nextSave);
-    }
-  }, [open, save, onUpdateSave]);
 
   const unlockedList = save?.achievements?.unlocked || [];
   const claimedList = save?.achievements?.claimed || [];
@@ -37,41 +27,59 @@ export default function AchievementModal({ open, onClose, save, onUpdateSave }) 
     [unlockedList, claimedList]
   );
 
-  const filtered = useMemo(
-    () =>
+  // Sort rule: (1) Claimable Unlocked ALWAYS at the very top -> (2) In-progress sorted by % desc -> (3) Already Claimed at bottom
+  const sortedFiltered = useMemo(() => {
+    const base =
       activeCat === 'all'
         ? ACHIEVEMENTS
-        : ACHIEVEMENTS.filter((a) => a.category === activeCat),
-    [activeCat]
-  );
+        : ACHIEVEMENTS.filter((a) => a.category === activeCat);
+
+    return [...base].sort((a, b) => {
+      const aUnlocked = unlockedList.includes(a.id);
+      const aClaimed = claimedList.includes(a.id);
+      const bUnlocked = unlockedList.includes(b.id);
+      const bClaimed = claimedList.includes(b.id);
+
+      const aRank = aUnlocked && !aClaimed ? 0 : !aUnlocked ? 1 : 2;
+      const bRank = bUnlocked && !bClaimed ? 0 : !bUnlocked ? 1 : 2;
+      if (aRank !== bRank) return aRank - bRank;
+
+      const aPct = a.getProgress(save) / Math.max(1, a.target);
+      const bPct = b.getProgress(save) / Math.max(1, b.target);
+      return bPct - aPct;
+    });
+  }, [activeCat, unlockedList, claimedList, save]);
 
   const handleClaim = (achId) => {
-    const result = claimAchievement(save, achId);
-    if (!result) {
+    const previewRes = claimAchievement(save, achId);
+    if (!previewRes) {
       playSfx('wrong');
       return;
     }
-    const { nextSave, claimedAch, rewardItem } = result;
+    const { claimedAch, rewardItem } = previewRes;
     playSfx('victory');
     const itemText = rewardItem ? `與限定裝備「${rewardItem.name}」` : '';
     const msg = `太棒了！領取「${claimedAch.name}」獎勵：${claimedAch.reward.gold} 金幣、${claimedAch.reward.berries} 顆果實${itemText}！`;
     setBannerMsg(msg);
     speakChinese(msg, { slow: save.speechSlow });
-    onUpdateSave(nextSave);
+    onUpdateSave((prev) => {
+      const res = claimAchievement(prev, achId);
+      return res ? res.nextSave : {};
+    });
   };
 
   const handleClaimAll = () => {
     if (unclaimedAchs.length === 0) return;
-    let workingSave = save;
     let totalGold = 0;
     let totalBerries = 0;
     const itemNames = [];
     let count = 0;
 
+    let previewWorking = save;
     for (const ach of unclaimedAchs) {
-      const res = claimAchievement(workingSave, ach.id);
+      const res = claimAchievement(previewWorking, ach.id);
       if (res) {
-        workingSave = res.nextSave;
+        previewWorking = res.nextSave;
         totalGold += ach.reward?.gold || 0;
         totalBerries += ach.reward?.berries || 0;
         if (res.rewardItem) itemNames.push(res.rewardItem.name);
@@ -85,7 +93,14 @@ export default function AchievementModal({ open, onClose, save, onUpdateSave }) 
       const msg = `恭喜一次領取 ${count} 座獎盃獎勵：共 ${totalGold} 金幣、${totalBerries} 顆果實${extraItem}！`;
       setBannerMsg(msg);
       speakChinese(msg, { slow: save.speechSlow });
-      onUpdateSave(workingSave);
+      onUpdateSave((prev) => {
+        let working = prev;
+        for (const ach of ACHIEVEMENTS) {
+          const res = claimAchievement(working, ach.id);
+          if (res) working = res.nextSave;
+        }
+        return working;
+      });
     }
   };
 
@@ -96,7 +111,7 @@ export default function AchievementModal({ open, onClose, save, onUpdateSave }) 
           <PixelIcon name="trophy" size={18} /> 已解鎖獎盃：{unlockedList.length} / {ACHIEVEMENTS.length}
         </span>
         <span>
-          <PixelIcon name="sparkle" size={18} /> 可領取獎勵：{unclaimedAchs.length} 項
+          <PixelIcon name="sparkle" size={18} /> 可領取獎勵：{unclaimedAchs.length} 項（已自動置頂，可直接點擊卡片領獎！）
         </span>
         {unclaimedAchs.length > 0 && (
           <button
@@ -130,15 +145,17 @@ export default function AchievementModal({ open, onClose, save, onUpdateSave }) 
               setActiveCat(cat.key);
             }}
           >
-            {cat.label}
+            <span>{cat.label}</span>
           </button>
         ))}
       </div>
 
-      <div className="achievement-grid">
-        {filtered.map((ach) => {
+      {/* Half-height compact cards with Claimable items pinned to the top */}
+      <div className="achievement-compact-grid">
+        {sortedFiltered.map((ach) => {
           const isUnlocked = unlockedList.includes(ach.id);
           const isClaimed = claimedList.includes(ach.id);
+          const isClaimable = isUnlocked && !isClaimed;
           const progress = ach.getProgress(save);
           const pct = Math.min(100, Math.round((progress / ach.target) * 100));
           const rewardItem = ach.reward?.itemId
@@ -148,82 +165,75 @@ export default function AchievementModal({ open, onClose, save, onUpdateSave }) 
           return (
             <article
               key={ach.id}
-              className={`achievement-card pixel-subpanel ${
-                isClaimed ? 'is-claimed' : isUnlocked ? 'is-unlocked' : 'is-locked'
+              onClick={isClaimable ? () => handleClaim(ach.id) : undefined}
+              className={`achievement-compact-card pixel-subpanel ${
+                isClaimable
+                  ? 'is-claimable'
+                  : isClaimed
+                    ? 'is-claimed'
+                    : 'is-locked'
               }`}
             >
-              <div className="achievement-card-head">
+              <div className="ach-compact-left">
                 <div className={`achievement-icon-box ${isUnlocked ? 'is-lit' : 'is-dim'}`}>
-                  <PixelIcon name={ach.icon} size={32} />
-                  {!isUnlocked && (
-                    <span className="achievement-lock-pin" aria-hidden="true">
-                      <PixelIcon name="lock" size={14} />
-                    </span>
-                  )}
+                  <PixelIcon name={ach.icon} size={24} />
                 </div>
 
-                <div className="achievement-meta">
-                  <div className="achievement-title-row">
-                    <h2>{ach.name}</h2>
+                <div className="ach-compact-body">
+                  <div className="ach-compact-title-row">
+                    <strong>{ach.name}</strong>
                     <span className="status-tag">{ach.categoryZh}</span>
                   </div>
-                  <p className="achievement-desc">{ach.desc}</p>
+                  <small className="ach-compact-desc">{ach.desc}</small>
+                  <div className="ach-compact-bar-row">
+                    <div className="pixel-bar" style={{ height: 8, flex: 1 }}>
+                      <div
+                        className={`pixel-bar-fill ${isUnlocked ? 'bar-hp' : 'bar-xp'}`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                    <span className="bar-num">
+                      {progress}/{ach.target} {ach.unit}
+                    </span>
+                  </div>
                 </div>
               </div>
 
-              <div className="achievement-progress-block">
-                <div className="achievement-progress-label">
-                  <span>完成進度</span>
-                  <strong>
-                    {progress} / {ach.target} {ach.unit}
-                  </strong>
-                </div>
-                <div className="pixel-bar">
-                  <div
-                    className={`pixel-bar-fill ${isUnlocked ? 'bar-hp' : 'bar-xp'}`}
-                    style={{ width: `${pct}%` }}
-                  />
-                </div>
-              </div>
-
-              <div className="achievement-reward-row">
-                <div className="achievement-rewards">
+              <div className="ach-compact-right">
+                <div className="ach-compact-rewards">
                   {ach.reward?.gold > 0 && (
                     <span className="price-tag">
-                      <PixelIcon name="coin" size={14} />
-                      +{ach.reward.gold} G
+                      <PixelIcon name="coin" size={13} /> +{ach.reward.gold}G
                     </span>
                   )}
                   {ach.reward?.berries > 0 && (
                     <span className="price-tag">
-                      <PixelIcon name="berry" size={14} />
-                      +{ach.reward.berries} 果實
+                      <PixelIcon name="berry" size={13} /> +{ach.reward.berries}
                     </span>
                   )}
                   {rewardItem && (
-                    <span className="status-tag status-equipped">
-                      <PixelIcon name="wardrobe" size={14} />
-                      限定：{rewardItem.name}
-                    </span>
+                    <span className="status-tag status-equipped">{rewardItem.name}</span>
                   )}
                 </div>
 
                 {isClaimed ? (
                   <span className="status-tag status-owned">
-                    <PixelIcon name="check" size={14} />
-                    已領獎
+                    <PixelIcon name="check" size={13} /> 已領獎
                   </span>
-                ) : isUnlocked ? (
+                ) : isClaimable ? (
                   <button
                     type="button"
                     className="pixel-btn pixel-btn-xs pixel-btn-gold"
-                    onClick={() => handleClaim(ach.id)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleClaim(ach.id);
+                    }}
                   >
                     <PixelIcon name="sparkle" size={14} />
-                    <span>領取獎勵</span>
+                    <span>點此領取！</span>
                   </button>
                 ) : (
-                  <span className="status-tag">未解鎖</span>
+                  <span className="status-tag">進行中</span>
                 )}
               </div>
             </article>

@@ -1,3 +1,5 @@
+import { BALANCE_CONFIG, xpForLevel } from '../data/balanceConfig.js';
+
 const LEGACY_SAVE_KEY = 'wordia_quest_save_v1';
 const ACCOUNTS_KEY = 'wordia_quest_accounts_v2';
 export const SLOT_IDS = ['slot_1', 'slot_2', 'slot_3'];
@@ -8,7 +10,13 @@ const DEFAULT_SLOT_LABELS = {
   slot_3: '冒險檔案 3',
 };
 
-function getSystemReduceMotion() {
+let lastStorageError = null;
+
+export function getLastStorageError() {
+  return lastStorageError;
+}
+
+export function getSystemReduceMotion() {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
     return false;
   }
@@ -23,17 +31,20 @@ export const DEFAULT_SAVE = {
   heroName: '拼字小勇者',
   level: 1,
   xp: 0,
-  hp: 100,
-  baseMaxHp: 100,
-  baseAtk: 22,
+  hp: BALANCE_CONFIG.hero.baseHp,
+  baseMaxHp: BALANCE_CONFIG.hero.baseHp,
+  baseAtk: BALANCE_CONFIG.hero.baseAtk,
+  baseDef: BALANCE_CONFIG.hero.baseDef,
   gold: 60,
   berries: 3,
   difficulty: 'high', // 'low' (1-2年級) | 'high' (3-6年級)
+  zhuyinEnabled: false, // ㄅㄆㄇㄈ 注音字型輔助開關
   speechSlow: false,
   sfxMuted: false,
   bgmEnabled: false,
   reduceMotion: false,
   freeExploreAll: false,
+  currentCombo: 0,
   currentChapter: 'orchard',
   chapterPositions: {},
   unlockedChapters: ['orchard'],
@@ -52,8 +63,9 @@ export const DEFAULT_SAVE = {
   ownedItems: ['hat_straw', 'outfit_green', 'weapon_pencil', 'style_brown'],
   activePetId: 'pip',
   pets: {
-    pip: { unlocked: true, xp: 0, affection: 1 },
+    pip: { unlocked: true, eggObtained: true, xp: 0, affection: 1, patCount: 0 },
   },
+  talkedNpcs: [],
   achievements: {
     unlocked: [],
     claimed: [],
@@ -71,12 +83,24 @@ export const DEFAULT_SAVE = {
     ultimatesUsed: 0,
     fixedWrongCount: 0,
     minigamesPlayed: 0,
+    skillStats: {
+      listen: { ok: 0, wrong: 0 },
+      spell: { ok: 0, wrong: 0 },
+      sentence: { ok: 0, wrong: 0 },
+      category: { ok: 0, wrong: 0 },
+      ultimate: { ok: 0, wrong: 0 },
+    },
   },
 };
 
-function slotStorageKey(slotId) {
+export function slotStorageKey(slotId) {
   const safeId = SLOT_IDS.includes(slotId) ? slotId : SLOT_IDS[0];
   return `wordia_quest_slot_${safeId}_v2`;
+}
+
+export function slotCorruptBackupKey(slotId) {
+  const safeId = SLOT_IDS.includes(slotId) ? slotId : SLOT_IDS[0];
+  return `wordia_quest_slot_${safeId}_corrupt_bak`;
 }
 
 export function createFreshSave() {
@@ -85,30 +109,73 @@ export function createFreshSave() {
   return base;
 }
 
+function normalizePetsMap(rawPets, defaultPets) {
+  const merged = { ...defaultPets };
+  if (!rawPets || typeof rawPets !== 'object') return merged;
+  for (const [petId, val] of Object.entries(rawPets)) {
+    if (!val || typeof val !== 'object') continue;
+    const unlocked = Boolean(val.unlocked);
+    const eggObtained = unlocked || Boolean(val.eggObtained) || petId === 'pip';
+    merged[petId] = {
+      unlocked,
+      eggObtained,
+      xp: Number.isFinite(val.xp) ? Math.max(0, val.xp) : 0,
+      affection: Number.isFinite(val.affection) ? Math.max(0, val.affection) : 1,
+      patCount: Number.isFinite(val.patCount) ? Math.max(0, val.patCount) : 0,
+    };
+  }
+  return merged;
+}
+
+function normalizeSkillStats(rawSkillStats, defaultSkillStats) {
+  const out = structuredClone(defaultSkillStats);
+  if (!rawSkillStats || typeof rawSkillStats !== 'object') return out;
+  for (const key of Object.keys(out)) {
+    const src = rawSkillStats[key];
+    if (src && typeof src === 'object') {
+      out[key] = {
+        ok: Number.isFinite(src.ok) ? Math.max(0, src.ok) : 0,
+        wrong: Number.isFinite(src.wrong) ? Math.max(0, src.wrong) : 0,
+      };
+    }
+  }
+  return out;
+}
+
 export function normalizeSave(parsed) {
   const fresh = createFreshSave();
   if (!parsed || typeof parsed !== 'object') return fresh;
+  const rawStats = parsed.stats && typeof parsed.stats === 'object' ? parsed.stats : {};
   return {
     ...fresh,
     ...parsed,
+    zhuyinEnabled: Boolean(parsed.zhuyinEnabled),
+    currentCombo: Number.isFinite(parsed.currentCombo) ? Math.max(0, parsed.currentCombo) : 0,
     chapterPositions: { ...(parsed.chapterPositions || {}) },
-    unlockedChapters: Array.isArray(parsed.unlockedChapters) && parsed.unlockedChapters.length > 0
-      ? [...parsed.unlockedChapters]
-      : [...fresh.unlockedChapters],
+    unlockedChapters:
+      Array.isArray(parsed.unlockedChapters) && parsed.unlockedChapters.length > 0
+        ? [...parsed.unlockedChapters]
+        : [...fresh.unlockedChapters],
     defeatedNodes: Array.isArray(parsed.defeatedNodes) ? [...parsed.defeatedNodes] : [],
     openedChests: Array.isArray(parsed.openedChests) ? [...parsed.openedChests] : [],
     collectedWords: Array.isArray(parsed.collectedWords) ? [...parsed.collectedWords] : [],
     wrongWords: Array.isArray(parsed.wrongWords) ? [...parsed.wrongWords] : [],
     wordMastery: { ...(parsed.wordMastery || {}) },
     seenStories: Array.isArray(parsed.seenStories) ? [...parsed.seenStories] : [],
+    talkedNpcs: Array.isArray(parsed.talkedNpcs) ? [...parsed.talkedNpcs] : [],
     equipped: { ...fresh.equipped, ...(parsed.equipped || {}) },
-    ownedItems: Array.isArray(parsed.ownedItems) && parsed.ownedItems.length > 0
-      ? [...new Set([...fresh.ownedItems, ...parsed.ownedItems])]
-      : [...fresh.ownedItems],
-    pets: { ...fresh.pets, ...(parsed.pets || {}) },
+    ownedItems:
+      Array.isArray(parsed.ownedItems) && parsed.ownedItems.length > 0
+        ? [...new Set([...fresh.ownedItems, ...parsed.ownedItems])]
+        : [...fresh.ownedItems],
+    pets: normalizePetsMap(parsed.pets, fresh.pets),
     achievements: {
-      unlocked: Array.isArray(parsed.achievements?.unlocked) ? [...parsed.achievements.unlocked] : [],
-      claimed: Array.isArray(parsed.achievements?.claimed) ? [...parsed.achievements.claimed] : [],
+      unlocked: Array.isArray(parsed.achievements?.unlocked)
+        ? [...parsed.achievements.unlocked]
+        : [],
+      claimed: Array.isArray(parsed.achievements?.claimed)
+        ? [...parsed.achievements.claimed]
+        : [],
       unlockedAt: { ...(parsed.achievements?.unlockedAt || {}) },
     },
     dailyMinigame: {
@@ -117,7 +184,8 @@ export function normalizeSave(parsed) {
     },
     stats: {
       ...fresh.stats,
-      ...(parsed.stats || {}),
+      ...rawStats,
+      skillStats: normalizeSkillStats(rawStats.skillStats, fresh.stats.skillStats),
     },
   };
 }
@@ -130,11 +198,14 @@ function safeGetItem(key) {
   }
 }
 
-function safeSetItem(key, value) {
+export function safeSetItem(key, value) {
   try {
     localStorage.setItem(key, value);
-  } catch {
-    // Ignore storage quota errors
+    lastStorageError = null;
+    return { ok: true, error: null };
+  } catch (err) {
+    lastStorageError = err?.name || 'StorageWriteError';
+    return { ok: false, error: lastStorageError };
   }
 }
 
@@ -164,8 +235,12 @@ function createDefaultMeta(migratedFromV1 = false) {
 function normalizeMeta(rawMeta) {
   const fallback = createDefaultMeta(false);
   if (!rawMeta || typeof rawMeta !== 'object') return fallback;
-  const activeSlotId = SLOT_IDS.includes(rawMeta.activeSlotId) ? rawMeta.activeSlotId : SLOT_IDS[0];
-  const byId = new Map((Array.isArray(rawMeta.slots) ? rawMeta.slots : []).map((s) => [s.id, s]));
+  const activeSlotId = SLOT_IDS.includes(rawMeta.activeSlotId)
+    ? rawMeta.activeSlotId
+    : SLOT_IDS[0];
+  const byId = new Map(
+    (Array.isArray(rawMeta.slots) ? rawMeta.slots : []).map((s) => [s.id, s])
+  );
   return {
     version: 2,
     activeSlotId,
@@ -195,18 +270,24 @@ export function isSlotStarted(save) {
 }
 
 export function loadSlotSave(slotId) {
-  const raw = safeGetItem(slotStorageKey(slotId));
+  const safeId = SLOT_IDS.includes(slotId) ? slotId : SLOT_IDS[0];
+  const raw = safeGetItem(slotStorageKey(safeId));
   if (!raw) return createFreshSave();
   try {
     return normalizeSave(JSON.parse(raw));
   } catch {
-    return createFreshSave();
+    // Preserve corrupted payload into a backup key BEFORE returning a fresh save (CCGS P1-4 safety)
+    safeSetItem(slotCorruptBackupKey(safeId), raw);
+    const recovered = createFreshSave();
+    recovered._corruptBackupSaved = true;
+    return recovered;
   }
 }
 
 export function writeSlotSave(slotId, save) {
   const safeId = SLOT_IDS.includes(slotId) ? slotId : SLOT_IDS[0];
   const normalized = normalizeSave(save);
+  delete normalized._corruptBackupSaved;
   safeSetItem(slotStorageKey(safeId), JSON.stringify(normalized));
 
   const rawMeta = safeGetItem(ACCOUNTS_KEY);
@@ -240,11 +321,10 @@ function ensureAccountSystemInitialized() {
       const parsed = normalizeMeta(JSON.parse(rawMeta));
       return parsed;
     } catch {
-      // Fall through to re-initialize
+      safeSetItem(`${ACCOUNTS_KEY}_corrupt_bak`, rawMeta);
     }
   }
 
-  // Painless migration from legacy single-slot v1 save (keep v1 untouched as backup)
   let migrated = false;
   const legacyRaw = safeGetItem(LEGACY_SAVE_KEY);
   let slot1Save = createFreshSave();
@@ -253,6 +333,7 @@ function ensureAccountSystemInitialized() {
       slot1Save = normalizeSave(JSON.parse(legacyRaw));
       migrated = true;
     } catch {
+      safeSetItem(`${LEGACY_SAVE_KEY}_corrupt_bak`, legacyRaw);
       slot1Save = createFreshSave();
     }
   }
@@ -333,7 +414,6 @@ export function resetSlotSave(slotId) {
   return { meta: nextMeta, save: fresh };
 }
 
-// Backward-compatible single-save helpers
 export function loadSave() {
   return loadAccountSystem().save;
 }
@@ -349,5 +429,5 @@ export function resetSave() {
 }
 
 export function xpForNextLevel(level) {
-  return 60 + (level - 1) * 40;
+  return xpForLevel(level);
 }

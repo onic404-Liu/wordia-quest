@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import StoryDialog from './StoryDialog.jsx';
 import { HeroSpriteCanvas, PixelIcon, PixelWordIcon } from '../art/spriteLoader.js';
+import { BALANCE_CONFIG } from '../data/balanceConfig.js';
 import { WORDS } from '../data/curriculum.js';
-import { evaluateAchievements } from '../data/achievements.js';
 import { playSfx, speakChinese, speakEnglish } from '../utils/audio.js';
 import { shuffle } from '../utils/questionGen.js';
 
-const DAILY_HIGH_REWARD_LIMIT = 5;
+const DAILY_HIGH_REWARD_LIMIT = BALANCE_CONFIG.minigames.dailyHighRewardLimit;
 const CATCH_ROUNDS = 6;
 
 function getTodayDateKey() {
@@ -20,6 +20,7 @@ function getTodayDateKey() {
 function buildWordPool(save, sourceMode, neededCount) {
   const isLow = save?.difficulty === 'low';
   const unlocked = save?.unlockedChapters || ['orchard'];
+  const collectedSet = new Set(save?.collectedWords || []);
   const preferredIds =
     sourceMode === 'wrong' ? save?.wrongWords || [] : save?.collectedWords || [];
 
@@ -34,34 +35,28 @@ function buildWordPool(save, sourceMode, neededCount) {
   };
 
   // 1. Prioritize user's wrongWords or collectedWords
-  const preferredWords = preferredIds
-    .map((id) => byId.get(id))
-    .filter(Boolean);
-  const sortedPreferred = isLow
-    ? [
-        ...preferredWords.filter((w) => w.grade === 'low' || w.word.length <= 5),
-        ...preferredWords.filter((w) => w.grade !== 'low' && w.word.length > 5),
-      ]
-    : preferredWords;
-
-  for (const w of shuffle(sortedPreferred)) {
+  const preferredWords = preferredIds.map((id) => byId.get(id)).filter(Boolean);
+  for (const w of shuffle(preferredWords)) {
     if (picked.length >= neededCount) break;
     pushUnique(w);
   }
 
-  // 2. Safely fill from unlocked chapters if user pool has fewer than neededCount
+  // 2. Fill from unlocked chapters, prioritizing uncollected words so low-grade players can also discover all 100 words!
   if (picked.length < neededCount) {
     const unlockedPool = WORDS.filter(
       (w) => unlocked.includes(w.chapterId) && !usedIds.has(w.id)
     );
-    const orderedPool = isLow
-      ? [
-          ...shuffle(unlockedPool.filter((w) => w.grade === 'low' || w.word.length <= 5)),
-          ...shuffle(unlockedPool.filter((w) => w.grade !== 'low' && w.word.length > 5)),
-        ]
-      : shuffle(unlockedPool);
+    const uncollected = unlockedPool.filter((w) => !collectedSet.has(w.id));
+    const alreadyCollected = unlockedPool.filter((w) => collectedSet.has(w.id));
 
-    for (const w of orderedPool) {
+    const orderedUncollected = isLow
+      ? [
+          ...shuffle(uncollected.filter((w) => w.grade === 'low' || w.word.length <= 5)),
+          ...shuffle(uncollected.filter((w) => w.grade !== 'low' && w.word.length > 5)),
+        ]
+      : shuffle(uncollected);
+
+    for (const w of [...orderedUncollected, ...shuffle(alreadyCollected)]) {
       if (picked.length >= neededCount) break;
       pushUnique(w);
     }
@@ -97,7 +92,7 @@ function buildCatchRounds(save, sourceMode) {
     const candidates = WORDS.filter((w) => w.id !== target.id);
     const sameChapter = candidates.filter((w) => w.chapterId === target.chapterId);
     const ordered = isLow
-      ? shuffle(sameChapter.filter((w) => w.grade === 'low' || w.word.length <= 5))
+      ? shuffle(sameChapter)
       : shuffle([
           ...sameChapter.filter((w) => Math.abs(w.word.length - target.word.length) <= 2),
           ...sameChapter,
@@ -139,7 +134,7 @@ export default function MinigameModal({ open, onClose, save, onUpdateSave }) {
   const [flipFeedback, setFlipFeedback] = useState('');
   const flipLockRef = useRef(false);
 
-  // Sound Catch state
+  // Sound Catch state (zero per-frame React state updates in rAF!)
   const [catchRounds, setCatchRounds] = useState([]);
   const [roundIdx, setRoundIdx] = useState(0);
   const [eliminatedIds, setEliminatedIds] = useState([]);
@@ -147,9 +142,9 @@ export default function MinigameModal({ open, onClose, save, onUpdateSave }) {
   const [firstTryHits, setFirstTryHits] = useState(0);
   const [catchFeedback, setCatchFeedback] = useState(null);
   const [solvedCatchIds, setSolvedCatchIds] = useState([]);
-  const [heroX, setHeroX] = useState(50);
-  const [fruitPositions, setFruitPositions] = useState([]);
   const fruitPositionsRef = useRef([]);
+  const fruitBtnRefs = useRef({});
+  const heroCatcherRef = useRef(null);
   const catchLockedRef = useRef(false);
   const heroXRef = useRef(50);
   const catchKeysRef = useRef({ left: false, right: false });
@@ -187,7 +182,7 @@ export default function MinigameModal({ open, onClose, save, onUpdateSave }) {
       onUpdateSave((prev) => {
         const prevToday = prev.dailyMinigame?.date === todayKey ? prev.dailyMinigame.count : 0;
         const withinCap = prevToday < DAILY_HIGH_REWARD_LIMIT;
-        const earnedGold = withinCap ? baseGold : 5;
+        const earnedGold = withinCap ? baseGold : BALANCE_CONFIG.minigames.postCapGold;
         const earnedBerries = withinCap ? baseBerries : 0;
 
         const nextMastery = { ...(prev.wordMastery || {}) };
@@ -213,8 +208,9 @@ export default function MinigameModal({ open, onClose, save, onUpdateSave }) {
           };
         }
 
-        const updated = {
-          ...prev,
+        // CRITICAL FIX (P1-2): Return raw delta so App.jsx's central applySaveTransition detects newlyUnlocked
+        // and fires the Achievement Toast + celebratory voice!
+        return {
           gold: (prev.gold || 0) + earnedGold,
           berries: (prev.berries || 0) + earnedBerries,
           collectedWords: nextCollected,
@@ -231,18 +227,17 @@ export default function MinigameModal({ open, onClose, save, onUpdateSave }) {
             minigamesPlayed: (prev.stats?.minigamesPlayed || 0) + 1,
           },
         };
-
-        const { nextSave } = evaluateAchievements(updated);
-        return nextSave;
       });
 
       const withinCap = dailyCount < DAILY_HIGH_REWARD_LIMIT;
-      const earnedGold = withinCap ? baseGold : 5;
+      const earnedGold = withinCap ? baseGold : BALANCE_CONFIG.minigames.postCapGold;
       const earnedBerries = withinCap ? baseBerries : 0;
       const earnedPetXp = withinCap ? petXp : 0;
       playSfx('victory');
-      const speech = `${label}完成！獲得 ${earnedGold} 金幣！`;
-      speakChinese(speech, { slow: save.speechSlow });
+      speakChinese(`${label}完成！獲得 ${earnedGold} 金幣！`, {
+        slow: save.speechSlow,
+        priority: 'normal',
+      });
 
       setSummaryInfo({
         label,
@@ -258,7 +253,6 @@ export default function MinigameModal({ open, onClose, save, onUpdateSave }) {
     [dailyCount, onUpdateSave, save.speechSlow, todayKey]
   );
 
-  // Start Game 1: Flip Match
   const startFlipGame = () => {
     clearAllTimers();
     playSfx('tap');
@@ -274,7 +268,6 @@ export default function MinigameModal({ open, onClose, save, onUpdateSave }) {
     setPhase('playing');
   };
 
-  // Start Game 2: Sound Catch
   const startCatchGame = () => {
     clearAllTimers();
     playSfx('tap');
@@ -287,15 +280,17 @@ export default function MinigameModal({ open, onClose, save, onUpdateSave }) {
     setCatchFeedback(null);
     setSolvedCatchIds([]);
     heroXRef.current = 50;
-    setHeroX(50);
     catchLockedRef.current = false;
     catchKeysRef.current = { left: false, right: false };
-    const initPos = rounds[0].options.map((o) => ({ id: o.word.id, xPct: o.xPct, yPct: o.yStart }));
-    fruitPositionsRef.current = initPos;
-    setFruitPositions(initPos);
+    fruitBtnRefs.current = {};
+    fruitPositionsRef.current = rounds[0].options.map((o) => ({
+      id: o.word.id,
+      xPct: o.xPct,
+      yPct: o.yStart,
+    }));
     setGameMode('catch');
     setPhase('playing');
-    speakEnglish(rounds[0].target.word, { slow: save.speechSlow });
+    speakEnglish(rounds[0].target.word, { slow: save.speechSlow, priority: 'high' });
   };
 
   const handleFlipCard = (card) => {
@@ -303,7 +298,7 @@ export default function MinigameModal({ open, onClose, save, onUpdateSave }) {
     if (matchedWordIds.includes(card.wordId) || flippedUids.includes(card.uid)) return;
 
     playSfx('tap');
-    speakEnglish(card.word.word, { slow: save.speechSlow });
+    speakEnglish(card.word.word, { slow: save.speechSlow, priority: 'high' });
     const nextFlipped = [...flippedUids, card.uid];
     setFlippedUids(nextFlipped);
 
@@ -327,7 +322,7 @@ export default function MinigameModal({ open, onClose, save, onUpdateSave }) {
             solvedIds: nextMatched,
             baseGold,
             baseBerries: 1,
-            petXp: 0,
+            petXp: BALANCE_CONFIG.minigames.flipPetXp,
             label: '像素單字翻牌配對',
             detail: `成功配對 ${nextMatched.length} 組單字（失誤 ${flipMistakes} 次）`,
           });
@@ -377,21 +372,24 @@ export default function MinigameModal({ open, onClose, save, onUpdateSave }) {
               solvedIds: nextSolved,
               baseGold: Math.max(8, earnedGold),
               baseBerries: bonusBerry,
-              petXp: 5,
+              petXp: BALANCE_CONFIG.minigames.catchPetXp,
               label: '聽音抓果實大作戰',
               detail: `完成 ${catchRounds.length} 題聽力挑戰，一次接對 ${nextFirstTry} 題！`,
             });
           } else {
             const nextR = catchRounds[nextIdx];
+            fruitBtnRefs.current = {};
+            fruitPositionsRef.current = nextR.options.map((o) => ({
+              id: o.word.id,
+              xPct: o.xPct,
+              yPct: o.yStart,
+            }));
             setRoundIdx(nextIdx);
             setEliminatedIds([]);
             setRoundHadMiss(false);
             setCatchFeedback(null);
-            const nextPos = nextR.options.map((o) => ({ id: o.word.id, xPct: o.xPct, yPct: o.yStart }));
-            fruitPositionsRef.current = nextPos;
-            setFruitPositions(nextPos);
             catchLockedRef.current = false;
-            speakEnglish(nextR.target.word, { slow: save.speechSlow });
+            speakEnglish(nextR.target.word, { slow: save.speechSlow, priority: 'high' });
           }
         }, 850);
       } else {
@@ -402,7 +400,7 @@ export default function MinigameModal({ open, onClose, save, onUpdateSave }) {
           ok: false,
           text: `那是「${pickedWord.word}」（${pickedWord.zh}）喔，再仔細聽一次目標單字！`,
         });
-        speakEnglish(currentRound.target.word, { slow: true });
+        speakEnglish(currentRound.target.word, { slow: true, priority: 'high' });
       }
     },
     [
@@ -421,9 +419,8 @@ export default function MinigameModal({ open, onClose, save, onUpdateSave }) {
     ]
   );
 
-  // Keyboard support for moving hero in Sound Catch
   useEffect(() => {
-    if (!open || phase !== 'playing' || gameMode !== 'catch') return;
+    if (!open || phase !== 'playing' || gameMode !== 'catch') return undefined;
     const onKeyDown = (e) => {
       if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
         catchKeysRef.current.left = true;
@@ -451,15 +448,21 @@ export default function MinigameModal({ open, onClose, save, onUpdateSave }) {
     };
   }, [open, phase, gameMode]);
 
-  // Animation loop for Sound Catch (disabled when reduceMotion is active)
+  // Direct DOM transform/position loop for Sound Catch (ZERO React setState calls in rAF! — P1-3 fix)
   useEffect(() => {
-    if (!open || phase !== 'playing' || gameMode !== 'catch' || !currentRound || save.reduceMotion) {
-      return;
+    if (
+      !open ||
+      phase !== 'playing' ||
+      gameMode !== 'catch' ||
+      !currentRound ||
+      save.reduceMotion
+    ) {
+      return undefined;
     }
 
     let rafId = 0;
     let lastTs = performance.now();
-    const fallSpeed = isLow ? 10 : 15; // % per second
+    const fallSpeed = isLow ? 10 : 15;
 
     const tick = (now) => {
       const dt = Math.min(0.05, (now - lastTs) / 1000);
@@ -467,27 +470,35 @@ export default function MinigameModal({ open, onClose, save, onUpdateSave }) {
 
       if (catchKeysRef.current.left) {
         heroXRef.current = Math.max(10, heroXRef.current - 52 * dt);
-        setHeroX(heroXRef.current);
+        if (heroCatcherRef.current) {
+          heroCatcherRef.current.style.left = `${heroXRef.current}%`;
+        }
       } else if (catchKeysRef.current.right) {
         heroXRef.current = Math.min(90, heroXRef.current + 52 * dt);
-        setHeroX(heroXRef.current);
+        if (heroCatcherRef.current) {
+          heroCatcherRef.current.style.left = `${heroXRef.current}%`;
+        }
       }
 
       if (!catchLockedRef.current) {
         let caughtWord = null;
-        const nextPositions = fruitPositionsRef.current.map((fp) => {
-          if (eliminatedIds.includes(fp.id)) return fp;
+        const arr = fruitPositionsRef.current;
+        for (let i = 0; i < arr.length; i += 1) {
+          const fp = arr[i];
+          if (eliminatedIds.includes(fp.id)) continue;
           let nextY = fp.yPct + fallSpeed * dt;
           if (!caughtWord && nextY >= 74 && Math.abs(heroXRef.current - fp.xPct) <= 11) {
             const matchedOpt = currentRound.options.find((o) => o.word.id === fp.id);
             if (matchedOpt) caughtWord = matchedOpt.word;
-            return fp;
+            continue;
           }
           if (nextY > 86) nextY = 8;
-          return { ...fp, yPct: nextY };
-        });
-        fruitPositionsRef.current = nextPositions;
-        setFruitPositions(nextPositions);
+          fp.yPct = nextY;
+          const btnEl = fruitBtnRefs.current[fp.id];
+          if (btnEl) {
+            btnEl.style.top = `${nextY}%`;
+          }
+        }
         if (caughtWord) {
           handleCatchPick(caughtWord);
         }
@@ -520,17 +531,25 @@ export default function MinigameModal({ open, onClose, save, onUpdateSave }) {
         ? `目前有 ${count} 個待複習錯題，將優先抽出複習！`
         : `目前圖鑑共有 ${count} 個單字，將隨機抽出複習！`;
     }
-    return `目前字數（${count} 字）較少，不足部分會自動從已解鎖章節安全補齊！`;
+    return `目前字數（${count} 字）較少，不足部分會自動從已解鎖章節優先補入未收集單字！`;
   }, [sourceMode, save?.wrongWords?.length, save?.collectedWords?.length, gameMode, isLow]);
 
   return (
-    <StoryDialog open={open} onClose={onClose} title="單字複習小遊戲樂園" iconName="gamepad" maxWidth="920px">
+    <StoryDialog
+      open={open}
+      onClose={onClose}
+      title="單字複習小遊戲樂園"
+      iconName="gamepad"
+      maxWidth="920px"
+      lightDismiss={phase !== 'playing'}
+    >
       <div className="wordbook-summary">
         <span>
           <PixelIcon name="star" size={18} /> 目前模式：{isLow ? '1-2 年級啟蒙' : '3-6 年級進階'}
         </span>
         <span>
-          <PixelIcon name="berry" size={18} /> 今日完整獎勵剩餘：{remainingHighRewards} / {DAILY_HIGH_REWARD_LIMIT} 場
+          <PixelIcon name="berry" size={18} /> 今日完整獎勵剩餘：{remainingHighRewards} /{' '}
+          {DAILY_HIGH_REWARD_LIMIT} 場
         </span>
         <span>
           <PixelIcon name="trophy" size={18} /> 累計完成：{save?.stats?.minigamesPlayed || 0} 局
@@ -544,7 +563,10 @@ export default function MinigameModal({ open, onClose, save, onUpdateSave }) {
             <div className="pixel-tabs">
               <button
                 type="button"
-                className={`pixel-btn pixel-btn-sm ${sourceMode === 'wrong' ? 'pixel-btn-primary' : ''}`}
+                aria-pressed={sourceMode === 'wrong'}
+                className={`pixel-btn pixel-btn-sm ${
+                  sourceMode === 'wrong' ? 'pixel-btn-primary' : ''
+                }`}
                 onClick={() => {
                   playSfx('tap');
                   setSourceMode('wrong');
@@ -555,14 +577,17 @@ export default function MinigameModal({ open, onClose, save, onUpdateSave }) {
               </button>
               <button
                 type="button"
-                className={`pixel-btn pixel-btn-sm ${sourceMode === 'collected' ? 'pixel-btn-secondary' : ''}`}
+                aria-pressed={sourceMode === 'collected'}
+                className={`pixel-btn pixel-btn-sm ${
+                  sourceMode === 'collected' ? 'pixel-btn-secondary' : ''
+                }`}
                 onClick={() => {
                   playSfx('tap');
                   setSourceMode('collected');
                 }}
               >
                 <PixelIcon name="book" size={18} />
-                <span>圖鑑溫習模式 ({save?.collectedWords?.length || 0})</span>
+                <span>圖鑑探索與溫習 ({save?.collectedWords?.length || 0})</span>
               </button>
             </div>
             <p className="hint-note">{poolHintText}</p>
@@ -577,11 +602,11 @@ export default function MinigameModal({ open, onClose, save, onUpdateSave }) {
                   <p className="item-en">Word Flip Match</p>
                 </div>
               </div>
-              <p>
-                翻開圖案卡聽英文發音，找出對應的單字卡！無時間壓力、答錯不扣血。
-              </p>
+              <p>翻開圖案卡聽英文發音，找出對應的單字卡！無時間壓力、答錯不扣血。</p>
               <p className="hint-note">
-                {isLow ? '1-2 年級：3x2 共 6 張牌，附中文提示' : '3-6 年級：4x3 共 12 張牌，純英文拼字配對'}
+                {isLow
+                  ? '1-2 年級：3x2 共 6 張牌，附中文提示與夥伴經驗獎勵'
+                  : '3-6 年級：4x3 共 12 張牌，純英文拼字配對與夥伴經驗獎勵'}
               </p>
               <button
                 type="button"
@@ -644,7 +669,7 @@ export default function MinigameModal({ open, onClose, save, onUpdateSave }) {
             <span>{flipFeedback}</span>
           </div>
 
-          <div className={`minigame-grid ${isLow ? 'grid-low' : 'grid-high'}`}>
+          <div className={`minigame-grid ${isLow ? 'is-low-grade' : ''}`}>
             {flipDeck.map((card) => {
               const isMatched = matchedWordIds.includes(card.wordId);
               const isFlipped = isMatched || flippedUids.includes(card.uid);
@@ -670,8 +695,8 @@ export default function MinigameModal({ open, onClose, save, onUpdateSave }) {
                     </div>
                   ) : (
                     <div className="flip-card-front">
-                      <strong>{card.word.word}</strong>
-                      <span className="syllable-pill">{card.word.syllables}</span>
+                      <strong className="en-latin">{card.word.word}</strong>
+                      <span className="syllable-pill en-latin">{card.word.syllables}</span>
                       {(isLow || isMatched) && <small>{card.word.zh}</small>}
                     </div>
                   )}
@@ -692,7 +717,9 @@ export default function MinigameModal({ open, onClose, save, onUpdateSave }) {
               <button
                 type="button"
                 className="pixel-btn pixel-btn-xs pixel-btn-secondary"
-                onClick={() => speakEnglish(currentRound.target.word, { slow: false })}
+                onClick={() =>
+                  speakEnglish(currentRound.target.word, { slow: false, priority: 'high' })
+                }
               >
                 <PixelIcon name="speaker" size={16} />
                 <span>重聽發音</span>
@@ -700,7 +727,9 @@ export default function MinigameModal({ open, onClose, save, onUpdateSave }) {
               <button
                 type="button"
                 className="pixel-btn pixel-btn-xs"
-                onClick={() => speakEnglish(currentRound.target.word, { slow: true })}
+                onClick={() =>
+                  speakEnglish(currentRound.target.word, { slow: true, priority: 'high' })
+                }
               >
                 <PixelIcon name="turtle" size={16} />
                 <span>慢速</span>
@@ -743,7 +772,7 @@ export default function MinigameModal({ open, onClose, save, onUpdateSave }) {
                       onClick={() => handleCatchPick(opt.word)}
                     >
                       {isLow && <PixelWordIcon wordId={opt.word.id} size={28} alt={opt.word.word} />}
-                      <span>{opt.word.word}</span>
+                      <span className="en-latin">{opt.word.word}</span>
                     </button>
                   );
                 })}
@@ -751,7 +780,7 @@ export default function MinigameModal({ open, onClose, save, onUpdateSave }) {
             ) : (
               <>
                 {currentRound.options.map((opt) => {
-                  const pos = fruitPositions.find((p) => p.id === opt.word.id) || {
+                  const pos = fruitPositionsRef.current.find((p) => p.id === opt.word.id) || {
                     xPct: opt.xPct,
                     yPct: opt.yStart,
                   };
@@ -759,6 +788,9 @@ export default function MinigameModal({ open, onClose, save, onUpdateSave }) {
                   return (
                     <button
                       key={opt.word.id}
+                      ref={(el) => {
+                        if (el) fruitBtnRefs.current[opt.word.id] = el;
+                      }}
                       type="button"
                       disabled={eliminated}
                       className={`catch-fruit-btn catch-fruit-floating pixel-btn ${
@@ -768,12 +800,16 @@ export default function MinigameModal({ open, onClose, save, onUpdateSave }) {
                       onClick={() => handleCatchPick(opt.word)}
                     >
                       {isLow && <PixelWordIcon wordId={opt.word.id} size={24} alt={opt.word.word} />}
-                      <span>{opt.word.word}</span>
+                      <span className="en-latin">{opt.word.word}</span>
                     </button>
                   );
                 })}
 
-                <div className="catch-hero-catcher" style={{ left: `${heroX}%` }}>
+                <div
+                  ref={heroCatcherRef}
+                  className="catch-hero-catcher"
+                  style={{ left: `${heroXRef.current}%` }}
+                >
                   <HeroSpriteCanvas
                     equipped={save.equipped}
                     pose="happy"

@@ -1,4 +1,4 @@
-// Web Speech API (en-US / zh-TW pronunciation) + 16-bit cozy RPG Web Audio SFX & BGM
+// Web Speech API (en-US / zh-TW pronunciation with priority queue & BGM ducking) + 16-bit Web Audio SFX & BGM
 
 let audioCtx = null;
 let sfxMuted = false;
@@ -9,8 +9,21 @@ let voicesListenerBound = false;
 let audioUnlocked = false;
 let speechUnlocked = false;
 
+// Retain active utterance globally so Safari/Chromium GC never collects long speech mid-utterance
+let activeUtterance = null;
+let activePriority = 'normal'; // 'high' | 'normal' | 'low'
+let isSpeechActive = false;
+let speechDuckTimer = null;
+let pendingSpeakTimer = null;
+
 export function setSfxMuted(muted) {
   sfxMuted = Boolean(muted);
+}
+
+function isCantoneseVoice(v) {
+  const lang = String(v?.lang || '').toLowerCase();
+  const name = String(v?.name || '').toLowerCase();
+  return lang.includes('hk') || lang.includes('mo') || lang.startsWith('yue') || name.includes('cantonese') || name.includes('sin-ji');
 }
 
 function refreshVoices() {
@@ -24,10 +37,12 @@ function refreshVoices() {
         list.find((v) => v.lang?.startsWith('en-US')) ||
         list.find((v) => v.lang?.startsWith('en')) ||
         null;
+      // Explicitly prefer Taiwan Mandarin and exclude Cantonese (zh-HK / yue)
+      const mandarinList = list.filter((v) => !isCantoneseVoice(v));
       cachedZhVoice =
-        list.find((v) => v.lang === 'zh-TW' && /natural|google|microsoft|hsiao|yun|mei-jia/i.test(v.name)) ||
-        list.find((v) => v.lang?.startsWith('zh-TW')) ||
-        list.find((v) => v.lang?.startsWith('zh')) ||
+        mandarinList.find((v) => v.lang === 'zh-TW' && /natural|google|microsoft|hsiao|yun|mei-jia/i.test(v.name)) ||
+        mandarinList.find((v) => v.lang?.startsWith('zh-TW') || v.lang?.toLowerCase().includes('hant-tw')) ||
+        mandarinList.find((v) => v.lang?.startsWith('zh') || v.lang?.startsWith('cmn')) ||
         null;
     }
     return cachedVoices;
@@ -89,7 +104,8 @@ export function unlockAudio() {
   if (typeof window !== 'undefined' && 'speechSynthesis' in window && !speechUnlocked) {
     try {
       if (!window.speechSynthesis.speaking && !window.speechSynthesis.pending) {
-        const silentUtter = new SpeechSynthesisUtterance('');
+        // Single space instead of empty string ensures iOS Safari registers speech activation
+        const silentUtter = new SpeechSynthesisUtterance(' ');
         silentUtter.volume = 0;
         silentUtter.lang = 'en-US';
         window.speechSynthesis.speak(silentUtter);
@@ -101,7 +117,30 @@ export function unlockAudio() {
   }
 }
 
+function markSpeechStart(estimatedMs = 3500) {
+  isSpeechActive = true;
+  if (speechDuckTimer) clearTimeout(speechDuckTimer);
+  speechDuckTimer = setTimeout(() => {
+    isSpeechActive = false;
+  }, estimatedMs);
+}
+
+function markSpeechEnd() {
+  isSpeechActive = false;
+  activePriority = 'normal';
+  if (speechDuckTimer) {
+    clearTimeout(speechDuckTimer);
+    speechDuckTimer = null;
+  }
+}
+
 export function stopSpeech() {
+  if (pendingSpeakTimer) {
+    clearTimeout(pendingSpeakTimer);
+    pendingSpeakTimer = null;
+  }
+  markSpeechEnd();
+  activeUtterance = null;
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
   try {
     window.speechSynthesis.cancel();
@@ -110,36 +149,78 @@ export function stopSpeech() {
   }
 }
 
-export function speakEnglish(text, { slow = false } = {}) {
+function dispatchUtterance(text, { lang, voice, rate, pitch = 1.05, priority = 'normal' }) {
   if (typeof window === 'undefined' || !('speechSynthesis' in window) || !text) return;
   try {
     ensureVoicesReady();
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(text);
-    if (cachedEnVoice) utter.voice = cachedEnVoice;
-    utter.lang = 'en-US';
-    utter.rate = slow ? 0.62 : 0.92;
-    utter.pitch = 1.05;
-    window.speechSynthesis.speak(utter);
+    const synth = window.speechSynthesis;
+
+    const buildAndSpeak = () => {
+      const utter = new SpeechSynthesisUtterance(text);
+      if (voice) utter.voice = voice;
+      utter.lang = lang;
+      utter.rate = rate;
+      utter.pitch = pitch;
+      const estMs = Math.min(9000, Math.max(1600, text.length * 240));
+      utter.onstart = () => markSpeechStart(estMs);
+      utter.onend = () => {
+        if (activeUtterance === utter) activeUtterance = null;
+        markSpeechEnd();
+      };
+      utter.onerror = () => {
+        if (activeUtterance === utter) activeUtterance = null;
+        markSpeechEnd();
+      };
+      activeUtterance = utter;
+      activePriority = priority;
+      markSpeechStart(estMs);
+      synth.speak(utter);
+    };
+
+    if (pendingSpeakTimer) {
+      clearTimeout(pendingSpeakTimer);
+      pendingSpeakTimer = null;
+    }
+
+    // Low-priority announcements (e.g., achievement unlocked) NEVER cancel an active English word!
+    if (priority === 'low' && (synth.speaking || synth.pending) && activePriority === 'high') {
+      buildAndSpeak(); // Appends naturally to browser speech queue after the English word finishes
+      return;
+    }
+
+    if (synth.speaking || synth.pending) {
+      synth.cancel();
+      // Small 35ms delay avoids Chromium's synchronous cancel()+speak() race where the new utterance gets dropped
+      pendingSpeakTimer = setTimeout(() => {
+        pendingSpeakTimer = null;
+        buildAndSpeak();
+      }, 35);
+    } else {
+      buildAndSpeak();
+    }
   } catch {
     // Gracefully ignore speech errors in headless browsers
   }
 }
 
-export function speakChinese(text, { slow = false } = {}) {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window) || !text) return;
-  try {
-    ensureVoicesReady();
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(text);
-    if (cachedZhVoice) utter.voice = cachedZhVoice;
-    utter.lang = 'zh-TW';
-    utter.rate = slow ? 0.82 : 1.02;
-    utter.pitch = 1.05;
-    window.speechSynthesis.speak(utter);
-  } catch {
-    // Gracefully ignore speech errors in headless browsers
-  }
+export function speakEnglish(text, { slow = false, priority = 'high' } = {}) {
+  dispatchUtterance(text, {
+    lang: 'en-US',
+    voice: cachedEnVoice,
+    rate: slow ? 0.62 : 0.92,
+    pitch: 1.05,
+    priority,
+  });
+}
+
+export function speakChinese(text, { slow = false, priority = 'normal' } = {}) {
+  dispatchUtterance(text, {
+    lang: 'zh-TW',
+    voice: cachedZhVoice,
+    rate: slow ? 0.82 : 1.02,
+    pitch: 1.05,
+    priority,
+  });
 }
 
 function playTone(freq, duration, { type = 'triangle', gain = 0.08, delay = 0, slideTo = null } = {}) {
@@ -175,6 +256,10 @@ export function playSfx(kind) {
     case 'hit':
       playTone(320, 0.08, { type: 'square', gain: 0.06, slideTo: 520 });
       playTone(660, 0.12, { type: 'triangle', gain: 0.08, delay: 0.05 });
+      break;
+    case 'shield':
+      playTone(440, 0.09, { type: 'sine', gain: 0.07, slideTo: 660 });
+      playTone(880, 0.16, { type: 'triangle', gain: 0.07, delay: 0.07 });
       break;
     case 'crit':
       playTone(523, 0.09, { type: 'triangle', gain: 0.09 });
@@ -253,6 +338,8 @@ class CozyBgmPlayer {
       if (!this.playing || this.pausedByVisibility) return;
       const ctx = getCtx();
       if (!ctx || ctx.state !== 'running') return;
+      // Audio Ducking: automatically lower BGM volume to 22% while TTS speech is active!
+      const duckFactor = isSpeechActive ? 0.22 : 1;
       const freq = this.notes[this.step % this.notes.length];
       const bass = this.step % 4 === 0 ? freq / 2 : null;
       const now = ctx.currentTime;
@@ -261,7 +348,7 @@ class CozyBgmPlayer {
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(freq, now);
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(0.025, now + 0.03);
+      gain.gain.linearRampToValueAtTime(0.024 * duckFactor, now + 0.03);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.34);
       osc.connect(gain);
       gain.connect(ctx.destination);
@@ -274,7 +361,7 @@ class CozyBgmPlayer {
         bOsc.type = 'sine';
         bOsc.frequency.setValueAtTime(bass, now);
         bGain.gain.setValueAtTime(0.0001, now);
-        bGain.gain.linearRampToValueAtTime(0.022, now + 0.04);
+        bGain.gain.linearRampToValueAtTime(0.02 * duckFactor, now + 0.04);
         bGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.55);
         bOsc.connect(bGain);
         bGain.connect(ctx.destination);

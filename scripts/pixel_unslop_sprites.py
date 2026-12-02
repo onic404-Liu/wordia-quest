@@ -8,47 +8,21 @@ import os
 from collections import deque
 import numpy as np
 from PIL import Image, ImageDraw
+from pixel_common import (
+    MASTER_PAL_RGB,
+    OUTLINE_RGBA,
+    TRANS_RGBA,
+    add_silhouette_outline,
+    despeckle_rgba,
+)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW_DIR = os.path.join(ROOT, "scripts", "raw_sprites")
 SPRITES_DIR = os.path.join(ROOT, "public", "assets", "sprites")
 
-OUTLINE = (43, 27, 36, 255)  # #2B1B24 warm dark umber
-TRANS = (0, 0, 0, 0)
-
-# Curated 56-color warm 16-bit master sprite palette harmonized with all 5 chapter palettes
-SPRITE_PALETTE_HEX = [
-    # Dark outlines & deep shadows
-    "#2B1B24", "#442B2D", "#5E3A38", "#32303D", "#1E1929",
-    # Skins & warm peaches
-    "#FFF0E0", "#FFE0C4", "#F0BA98", "#D99372", "#B86E56", "#FF949A",
-    # Creams, whites & parchment
-    "#FFFFFF", "#FFF8EB", "#E8D9C5", "#C7B299", "#9A887A",
-    # Greys & metals / stones
-    "#E0E6F0", "#B6C8CE", "#8899A6", "#5E6B7A", "#4A526E",
-    # Woods & browns
-    "#E8B87E", "#C28454", "#8E5638", "#623826",
-    # Reds & corals & berries
-    "#FFA2B2", "#FF6B78", "#EE5656", "#B82E3A", "#821E2D",
-    # Golds & yellows & ambers
-    "#FFF29C", "#FFD648", "#F5A838", "#E08222", "#B35618",
-    # Greens (meadow, sprout, forest, emerald)
-    "#C8F598", "#88D66C", "#52AD56", "#367A48", "#244A3D",
-    # Cyans & ice blues & teals
-    "#D8F6FF", "#9CE4FA", "#5CB2F2", "#3476C2", "#264B8A", "#4CD0C0",
-    # Purples, lavenders & twilight indigos
-    "#EAD9FF", "#C49EFF", "#9660DE", "#683AA6", "#42246E",
-    # Magentas / ruby crystals
-    "#FF8AC4", "#E04888", "#9E245C",
-]
-
-
-def hex_to_rgb(h: str) -> tuple[int, int, int]:
-    h = h.lstrip("#")
-    return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
-
-
-PAL_RGB = np.array([hex_to_rgb(c) for c in SPRITE_PALETTE_HEX], dtype=np.float32)
+OUTLINE = OUTLINE_RGBA
+TRANS = TRANS_RGBA
+PAL_RGB = MASTER_PAL_RGB
 
 
 def ensure_dir(path: str):
@@ -130,7 +104,10 @@ def trim_and_unslop(
     foot_y: int | None = None,
     flip_x: bool = False,
 ) -> Image.Image:
-    """Remove cream bg, trim tight bbox, pixel-snap downsample onto target canvas with #2B1B24 outline."""
+    """Remove cream bg, BOX-downsample cleanly onto target grid (no jagged point-sample noise),
+    quantize to warm 56-color storybook palette, despeckle 1px confetti, and apply a uniform
+    1px #2B1B24 silhouette outline matching Hero sprites!
+    """
     rgba = remove_cream_bg(crop_rgb)
     if flip_x:
         rgba = rgba.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
@@ -141,22 +118,21 @@ def trim_and_unslop(
 
     tight = rgba.crop(bbox)
     sw, sh = tight.size
-    mw = max_draw_w or (target_w - 4)
-    mh = max_draw_h or (target_h - 4)
+    # Reserve 2px safety margin so the added 1px #2B1B24 outer contour never clips frame bounds
+    mw = min(target_w - 4, max_draw_w or (target_w - 4))
+    mh = min(target_h - 4, max_draw_h or (target_h - 4))
     scale = min(mw / sw, mh / sh)
     nw = max(4, int(round(sw * scale)))
     nh = max(4, int(round(sh * scale)))
 
-    # Grid-center sampling to avoid bilinear blurry halos (genuine crisp pixel snapping!)
-    src_arr = np.asarray(tight, dtype=np.float32)
-    ys = np.linspace(0, sh - 1, nh).astype(int)
-    xs = np.linspace(0, sw - 1, nw).astype(int)
-    sampled = src_arr[np.ix_(ys, xs)]  # (nh, nw, 4)
+    # BOX area-averaging gives clean color clusters without salt-and-pepper aliasing!
+    resized = tight.resize((nw, nh), Image.Resampling.BOX)
+    sampled = np.asarray(resized, dtype=np.float32)
 
     rgb = sampled[:, :, :3]
-    alp = sampled[:, :, 3] > 120
+    alp = sampled[:, :, 3] > 115
 
-    # Gentle vibrant 16-bit contrast lift on foreground only
+    # Gentle 16-bit contrast lift on foreground only
     if np.any(alp):
         fg = rgb[alp]
         mean = fg.mean(axis=0, keepdims=True)
@@ -175,31 +151,21 @@ def trim_and_unslop(
     out_small = np.zeros((nh, nw, 4), dtype=np.uint8)
     out_small[:, :, :3] = quant_rgb
     out_small[:, :, 3] = np.where(alp, 255, 0)
+    out_small = despeckle_rgba(out_small, min_same=2)
 
-    # Bottom-center anchor onto target canvas
-    fy = foot_y if foot_y is not None else (target_h - 2)
+    # Bottom-center anchor leaving >= 1px room at foot_y for the 1px #2B1B24 bottom outline
+    fy = min(target_h - 1, foot_y if foot_y is not None else (target_h - 1))
     ox = (target_w - nw) // 2
-    oy = max(1, fy - nh)
-    if oy + nh > target_h:
-        oy = max(0, target_h - nh)
+    oy = max(1, fy - 1 - nh)
+    if oy + nh >= target_h:
+        oy = max(1, target_h - 1 - nh)
 
     canvas = Image.new("RGBA", (target_w, target_h), TRANS)
     small_img = Image.fromarray(out_small, mode="RGBA")
     canvas.alpha_composite(small_img, (ox, oy))
 
-    # Clean orphan isolated single opaque pixels & reinforce subtle dark outline continuity
-    c_arr = np.asarray(canvas).copy()
-    op = c_arr[:, :, 3] > 0
-    # Count 4-connected opaque neighbors
-    nbrs = (
-        np.pad(op, 1, mode="constant")[:-2, 1:-1].astype(int)
-        + np.pad(op, 1, mode="constant")[2:, 1:-1].astype(int)
-        + np.pad(op, 1, mode="constant")[1:-1, :-2].astype(int)
-        + np.pad(op, 1, mode="constant")[1:-1, 2:].astype(int)
-    )
-    orphans = op & (nbrs == 0)
-    c_arr[orphans] = (0, 0, 0, 0)
-    return Image.fromarray(c_arr, mode="RGBA")
+    # Apply continuous 1px #2B1B24 dark umber outline around foreground silhouette!
+    return add_silhouette_outline(canvas, OUTLINE)
 
 
 def find_bands(mask_1d: np.ndarray, min_len: int = 20) -> list[tuple[int, int]]:
@@ -447,8 +413,19 @@ def main():
         strip.save(os.path.join(SPRITES_DIR, "npcs", f"{nid}.png"), "PNG")
         preview_items.append((nid, base))
 
-    closed_chest = trim_and_unslop(npc_props_rows[1][0], 32, 32, max_draw_w=28, max_draw_h=27, foot_y=30)
-    open_chest = trim_and_unslop(npc_props_rows[1][1], 32, 32, max_draw_w=28, max_draw_h=29, foot_y=30)
+    closed_chest = trim_and_unslop(npc_props_rows[1][0], 32, 32, max_draw_w=26, max_draw_h=26, foot_y=30)
+    open_chest_raw = trim_and_unslop(npc_props_rows[1][1], 32, 32, max_draw_w=26, max_draw_h=28, foot_y=30)
+    # Paint dark empty wood inside opened chest cavity (removes leftover gold coins & red gems!)
+    oc_arr = np.asarray(open_chest_raw).copy()
+    cavity_slice = oc_arr[13:23, 8:24]
+    op_mask = cavity_slice[:, :, 3] > 0
+    is_treasure = op_mask & (
+        (cavity_slice[:, :, 0] > 180)  # golds / bright yellows / reds
+        | (cavity_slice[:, :, 2] > 140)
+    )
+    cavity_slice[is_treasure] = (68, 43, 45, 255)  # warm dark empty interior #442B2D
+    oc_arr[13:23, 8:24] = cavity_slice
+    open_chest = Image.fromarray(oc_arr, mode="RGBA")
     build_prop_chest(closed_chest, open_chest).save(os.path.join(SPRITES_DIR, "props", "chest.png"), "PNG")
     preview_items.append(("chest_c", closed_chest))
     preview_items.append(("chest_o", open_chest))

@@ -23,10 +23,10 @@ const HOTSPOTS = {
     { id: 'exit', label: '離開試衣間', icon: 'home', x: 422, box: [400, 72, 446, 178] },
   ],
   pets: [
-    { id: 'nest', label: '孵化暖巢', icon: 'egg', x: 84, box: [44, 134, 126, 186] },
-    { id: 'chime', label: '溫室風鈴 (精靈齊舞)', icon: 'music', x: 328, box: [308, 28, 348, 88] },
-    { id: 'feed', label: '單字果實籃 (餵食精靈)', icon: 'berry', x: 348, box: [330, 134, 366, 170] },
-    { id: 'water', label: '銅製澆水壺 (澆花彩蛋)', icon: 'sparkle', x: 382, box: [364, 142, 400, 192] },
+    { id: 'nest', label: '孵化暖巢（放置戰利品精靈蛋）', icon: 'egg', x: 84, box: [44, 134, 126, 186] },
+    { id: 'chime', label: '溫室風鈴（精靈齊舞）', icon: 'music', x: 328, box: [308, 28, 348, 88] },
+    { id: 'feed', label: '單字果實籃（餵食 +15 XP 助精靈進化！）', icon: 'berry', x: 348, box: [330, 134, 366, 170] },
+    { id: 'water', label: '銅製澆水壺（澆花彩蛋）', icon: 'sparkle', x: 382, box: [364, 142, 400, 192] },
     { id: 'exit', label: '離開精靈溫室', icon: 'home', x: 422, box: [400, 72, 446, 178] },
   ],
 };
@@ -66,6 +66,7 @@ export default function InteriorScene({
   const flowerBloomRef = useRef(0); // 0..3 bloomed flowers
   const petCheerUntilRef = useRef({}); // { [petId]: timestamp }
   const prevPetXpRef = useRef({});
+  const petHitboxesRef = useRef([]); // Exact rendered { id, unlocked, x, y } per frame
 
   const [curtainPhase, setCurtainPhase] = useState(save?.reduceMotion ? 'open' : 'entering');
   const [hoverLabel, setHoverLabel] = useState(null);
@@ -235,9 +236,11 @@ export default function InteriorScene({
           }
         } else if (spotId === 'nest') {
           playSfx('tap');
-          const lockedPet = PETS.find((p) => !save?.pets?.[p.id]?.unlocked);
-          if (lockedPet) {
-            onSelectPet?.(lockedPet.id);
+          const foundEggPet = PETS.find(
+            (p) => !save?.pets?.[p.id]?.unlocked && save?.pets?.[p.id]?.eggObtained
+          );
+          if (foundEggPet) {
+            onSelectPet?.(foundEggPet.id);
           }
         }
       }
@@ -376,7 +379,8 @@ export default function InteriorScene({
       }
 
       const desiredPetX = heroXRef.current - facingRef.current * 36;
-      petXRef.current += (desiredPetX - petXRef.current) * Math.min(1, dt * 6);
+      const followAlpha = 1 - Math.exp(-6 * dt);
+      petXRef.current += (desiredPetX - petXRef.current) * followAlpha;
 
       // Nearest hotspot check
       let bestSpot = null;
@@ -482,6 +486,7 @@ export default function InteriorScene({
         // Locked Eggs in Left Straw Nest + Unlocked Pets Roaming Central Meadow
         let eggSlot = 0;
         let petSlot = 0;
+        const nextBoxes = [];
         for (const p of PETS) {
           const pInfo = manifest.pets?.[p.id];
           if (!pInfo) continue;
@@ -492,9 +497,12 @@ export default function InteriorScene({
           const isSelected = currentSelectedPet === p.id;
 
           if (!unlocked) {
+            // Only display eggs that the player has actually obtained from battles!
+            if (!pState?.eggObtained && p.id !== 'pip') continue;
             const ex = 56 + eggSlot * 24;
             const ey = 172;
             eggSlot += 1;
+            nextBoxes.push({ id: p.id, unlocked: false, x: ex, y: ey });
             const eggImg = manifest._images[pInfo.egg];
             const eFr = save?.reduceMotion ? 0 : Math.floor(t * 3 + eggSlot) % 4;
             if (isSelected) {
@@ -512,6 +520,7 @@ export default function InteriorScene({
             const px = basePx + wander;
             const py = FLOOR_Y - (petSlot % 2 === 0 ? 2 : 6);
             petSlot += 1;
+            nextBoxes.push({ id: p.id, unlocked: true, x: px, y: py });
 
             const isCheering = (petCheerUntilRef.current[p.id] || 0) > now;
             const pPoseKey = isCheering ? 'cheer' : 'idle';
@@ -548,6 +557,7 @@ export default function InteriorScene({
             }
           }
         }
+        petHitboxesRef.current = nextBoxes;
 
         // Flying Berry Arc Animation -> Evolution Waterfall
         const bThrow = berryThrowRef.current;
@@ -673,31 +683,27 @@ export default function InteriorScene({
   const handleCanvasClick = (e) => {
     const { x, y } = toCanvasCoords(e);
 
-    // Check individual pets/eggs directly in greenhouse
+    // Check individual pets/eggs using exact rendered coordinates (CCGS P2-3 fix)
     if (type === 'pets') {
-      let eggIdx = 0;
-      let petIdx = 0;
-      for (const p of PETS) {
-        const unlocked = Boolean(save?.pets?.[p.id]?.unlocked);
-        if (!unlocked) {
-          const ex = 62 + eggIdx * 22;
-          eggIdx += 1;
-          if (Math.abs(x - ex) <= 13 && y >= 144 && y <= 186) {
+      for (const box of petHitboxesRef.current) {
+        if (!box.unlocked) {
+          if (Math.abs(x - box.x) <= 14 && y >= 142 && y <= 186) {
             playSfx('tap');
-            onSelectPet?.(p.id);
+            onSelectPet?.(box.id);
             return;
           }
-        } else {
-          const basePx = 165 + petIdx * 36;
-          petIdx += 1;
-          if (Math.abs(x - basePx) <= 22 && y >= 146 && y <= 198) {
+        } else if (Math.abs(x - box.x) <= 20 && y >= 146 && y <= 202) {
+          onSelectPet?.(box.id);
+          const curPat = save?.pets?.[box.id]?.patCount || 0;
+          if (curPat < 3) {
             playSfx('pet');
-            petCheerUntilRef.current[p.id] = performance.now() + 1400;
-            spawnBurst(basePx, FLOOR_Y - 18, ['#ee5656', '#ffa2b2', '#ffd269'], 8);
-            onSelectPet?.(p.id);
-            onPetCheer?.(p.id);
-            return;
+            petCheerUntilRef.current[box.id] = performance.now() + 1400;
+            spawnBurst(box.x, FLOOR_Y - 18, ['#ee5656', '#ffa2b2', '#ffd269'], 8);
+            onPetCheer?.(box.id);
+          } else {
+            playSfx('tap');
           }
+          return;
         }
       }
     }

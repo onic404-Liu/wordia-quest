@@ -11,19 +11,25 @@ export default function AccountSwitchModal({
   onClose,
   activeSlotId,
   accountsMeta,
+  save,
+  onUpdateSave,
   onSwitchSlot,
   onResetSlot,
   reduceMotion = false,
 }) {
   const [slots, setSlots] = useState([]);
   const [confirmResetId, setConfirmResetId] = useState(null);
+  const [mathInput, setMathInput] = useState('');
+  const [editName, setEditName] = useState(save?.heroName || '拼字小勇者');
 
   useEffect(() => {
     if (open) {
       setSlots(listSlotSummaries());
       setConfirmResetId(null);
+      setMathInput('');
+      setEditName(save?.heroName || '拼字小勇者');
     }
-  }, [open, activeSlotId, accountsMeta]);
+  }, [open, activeSlotId, accountsMeta, save?.heroName]);
 
   const handleSelectSlot = (slot) => {
     if (slot.id === activeSlotId) return;
@@ -33,10 +39,23 @@ export default function AccountSwitchModal({
     onClose?.();
   };
 
+  const handleRenameCurrent = () => {
+    const clean = editName.trim() || '拼字小勇者';
+    playSfx('coin');
+    onUpdateSave?.({ heroName: clean });
+    speakChinese(`勇者名字已更新為${clean}！`, { slow: false });
+    setSlots(listSlotSummaries());
+  };
+
   const handleConfirmReset = (slotId) => {
+    if (mathInput.trim() !== '7') {
+      playSfx('wrong');
+      return;
+    }
     playSfx('wrong');
     onResetSlot?.(slotId);
     setConfirmResetId(null);
+    setMathInput('');
     setSlots(listSlotSummaries());
   };
 
@@ -44,17 +63,38 @@ export default function AccountSwitchModal({
     <StoryDialog
       open={open}
       onClose={onClose}
-      title="冒險存檔管理與切換"
+      title="冒險存檔管理、改名與切換"
       iconName="switchUser"
       maxWidth="920px"
     >
       <p className="hint-note">
-        可建立最多 3 個獨立的勇者存檔！每個檔案的名稱、年級難度、裝備、精靈與錯題紀錄皆完全分開保存，不會互相覆蓋。
+        可建立最多 3 個獨立的勇者存檔！重置存檔設有「家長防誤刪算術鎖」，避免弟弟妹妹誤刪進度。
       </p>
+
+      {onUpdateSave && (
+        <div className="wordbook-search-row pixel-subpanel" style={{ padding: '10px 12px' }}>
+          <strong>修改目前勇者名字：</strong>
+          <input
+            type="text"
+            maxLength={14}
+            value={editName}
+            onChange={(e) => setEditName(e.target.value)}
+            className="pixel-input"
+            aria-label="修改目前勇者名字"
+          />
+          <button
+            type="button"
+            className="pixel-btn pixel-btn-sm pixel-btn-primary"
+            onClick={handleRenameCurrent}
+          >
+            儲存新名字
+          </button>
+        </div>
+      )}
 
       <div className="account-slots-grid">
         {slots.map((slot) => {
-          const s = slot.save;
+          const s = slot.id === activeSlotId && save ? save : slot.save;
           const isCurrent = slot.id === activeSlotId;
           const petId = s.activePetId || 'pip';
           const petXp = s.pets?.[petId]?.xp || 0;
@@ -65,7 +105,7 @@ export default function AccountSwitchModal({
           return (
             <article
               key={slot.id}
-              className={`account-slot-card pixel-subpanel ${isCurrent ? 'is-active-slot' : ''}`}
+              className={`account-slot-card pixel-subpanel ${isCurrent ? 'is-active' : ''}`}
             >
               <div className="account-slot-head">
                 <strong>{slot.label}</strong>
@@ -97,22 +137,24 @@ export default function AccountSwitchModal({
               </div>
 
               <div className="account-slot-meta">
-                <h3>{s.heroName}</h3>
-                <div className="account-slot-badges">
-                  <span className="lv-badge">Lv.{s.level}</span>
-                  <span className="status-tag">
-                    {s.difficulty === 'low' ? '1-2年級' : '3-6年級'}
-                  </span>
+                <div>
+                  <h3 style={{ margin: '0 0 4px' }}>{s.heroName}</h3>
+                  <div className="pixel-tabs">
+                    <span className="lv-badge">Lv.{s.level}</span>
+                    <span className="status-tag">
+                      {s.difficulty === 'low' ? '1-2年級' : '3-6年級'}
+                    </span>
+                  </div>
+                  <p style={{ margin: '6px 0 2px', fontSize: '0.9rem' }}>
+                    進度：Ch.{chapter.order} {chapter.name}
+                  </p>
+                  <p style={{ margin: 0, fontSize: '0.9rem' }}>
+                    圖鑑：{s.collectedWords?.length || 0} 字 ・ 金幣：{s.gold || 0} G
+                  </p>
                 </div>
-                <p>
-                  進度：Ch.{chapter.order} {chapter.name}
-                </p>
-                <p>
-                  圖鑑：{s.collectedWords?.length || 0} 字 ・ 金幣：{s.gold || 0} G
-                </p>
               </div>
 
-              <div className="account-slot-actions">
+              <div className="pixel-tabs">
                 <button
                   type="button"
                   disabled={isCurrent}
@@ -134,10 +176,11 @@ export default function AccountSwitchModal({
                 {slot.hasProgress && !isConfirming && (
                   <button
                     type="button"
-                    className="pixel-btn pixel-btn-xs pixel-btn-ghost"
+                    className="pixel-btn pixel-btn-sm pixel-btn-ghost"
                     onClick={() => {
                       playSfx('tap');
                       setConfirmResetId(slot.id);
+                      setMathInput('');
                     }}
                   >
                     <PixelIcon name="cross" size={14} />
@@ -147,19 +190,34 @@ export default function AccountSwitchModal({
               </div>
 
               {isConfirming && (
-                <div className="reset-confirm-row">
-                  <span>確定清空「{s.heroName}」？</span>
+                <div className="reset-confirm-row" style={{ flexWrap: 'wrap' }}>
+                  <span>家長防誤刪鎖：請輸入 3 + 4 = ?</span>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={2}
+                    value={mathInput}
+                    onChange={(e) => setMathInput(e.target.value)}
+                    className="pixel-input"
+                    style={{ width: '68px', padding: '4px 8px' }}
+                    placeholder="?"
+                    aria-label="輸入 3 加 4 的答案以確認重置"
+                  />
                   <button
                     type="button"
+                    disabled={mathInput.trim() !== '7'}
                     className="pixel-btn pixel-btn-xs pixel-btn-danger"
                     onClick={() => handleConfirmReset(slot.id)}
                   >
-                    確定清空
+                    確認清空
                   </button>
                   <button
                     type="button"
                     className="pixel-btn pixel-btn-xs"
-                    onClick={() => setConfirmResetId(null)}
+                    onClick={() => {
+                      setConfirmResetId(null);
+                      setMathInput('');
+                    }}
                   >
                     取消
                   </button>
