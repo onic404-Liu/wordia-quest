@@ -41,3 +41,64 @@
 - [ ] **Phase 3**：剩餘 6 張室內場景（4 章休息屋 + `wardrobe_room` + `pet_greenhouse`）
 - [ ] **Phase 4**：第 2~5 章怪物／Boss、4 隻進化精靈全階段、4 位章節 NPC 圖集（共 6 張）
 - [ ] **Phase 5**：100 個國小英語單字圖示 (`5×5` ×4 張) ＋ UI 與戰鬥特效圖集（1 張）
+
+---
+
+## 目前圖庫資產盤點（最後刷新：2026-12-02 • Commit `af6fc7e`）
+- **總計 PNG 圖檔**：81 張（皆登錄於 `public/assets/manifest.json`）
+- **已升級 32-bit Hi-Bit**：
+  - 場景／室內：`orchard`、`rest_orchard`
+  - 主角紙娃娃：`body_sheet` + 23 個圖層（`144×144`，28 格）
+  - 精靈：`pip`（`96×96`，蛋與 S1~S3）
+  - 怪物／Boss：`slime` (`96×96`)、`mushroom` (`96×96`)、`slime_king` (`144×144`)
+  - NPC：`granny_pip` (`96×96`)
+  - 建築／道具：`chest` (`96×96`)、`rest_house` (`168×168`)、`shop_stall` (`152×152`)、`boss_gate` (`160×168`)
+- **尚待升級（維持原 16-bit 規格）**：
+  - 場景／室內：`forest`, `academy`, `town`, `castle` 及 6 張室內圖
+  - 精靈：`hooty`, `puff`, `ticky`, `lumi`（`24×24`）
+  - 怪物／Boss：`fox_imp`, `eraser_bird`, `clock_bug`, `shadow_beast`（`32×32`）；`bear_king`, `chalk_boss`, `clock_guard`, `lord_mute`（`48×48`）
+  - NPC：`ranger_leo`, `miss_lily`, `grandpa_clock`, `light_owl`（`32×32`）
+  - 特效與圖集：`fx_sheet`, `fx_anim_sheet`, `boss_fx_sheet`（`32×32`）；`ui_icons.png`（52 圖示）、`word_icons.png`（100 圖示）
+
+---
+
+## 跨章節美術風格基準與對齊規範（Art Style Bible）
+
+> **核心美學定義**：「溫暖歐風童話繪本感 × 32-bit 高密度 Hi-Bit 像素藝術（Ghibli / 聖劍傳說 *Legend of Mana* / *Sea of Stars* 繪本像素風）」
+
+### 1. 六大視覺基因（Style DNA）
+1. **暖深棕輪廓線（Warm Umber Outlines）**：外輪廓統一採用深暖棕／深梅紫（`#2B1B24` ～ `#3B2621`）封閉細線，內部材質採同色系深色描邊（Sel-out），**禁止使用刺眼純黑線（`#000000`）**。
+2. **32-bit 繪本級像素簇（Painterly Hi-Bit Pixel Art）**：保留清晰的手繪像素顆粒簇與磚瓦、木紋、葉簇塊面感，允許 4～6 階平滑色階與柔和空氣透視；**禁止復古網點抖動（No harsh checkerboard dithering）**。
+3. **高明度暖光與有色溫陰影**：亮部呈暖奶油色澤，陰影處維持環境色溫（暖棕、青綠或淡紫灰），不出現混濁髒灰或死黑；室內具備明確的「窗外自然光束 × 室內暖橘火光」冷暖雙光源對比。
+4. **戶外橫向捲軸 4 層景深鐵律（`1024×448`）**：
+   - **遠景（上 30%）**：柔和雲層與空氣透視遠山／天際線。
+   - **中遠景（中上）**：具縱深感的章節地標景觀。
+   - **中景主體（中下）**：歐風童話建築、柵欄、樹木簇，窗戶透出溫暖黃光。
+   - **前景行走舞台（底部 18%～20%，`y ≈ 360..448`）**：平坦寬敞的可行走石板／泥土道路，最下緣僅壓極窄的前景草花碎石收邊（不遮擋角色腳步）。
+5. **室內三面牆透視盒鐵律（`960×448`）**：
+   - 對稱單點透視剖面：上方外露深色木樑屋頂、左右斜牆、後牆中央風景窗（透出該章戶外景色）、下方溫暖木／石地板（`FLOOR_Y ≈ 388px`）。
+   - 休息屋固定動線：**左區床鋪 → 左中茶桌點心 → 正中風景窗 → 右中壁爐／主題火源 → 最右側拱形木門出口**。
+6. **2～2.5 頭身圓潤 Chibi 角色比例**：國小學童友善繪本風，大眼高光、柔和腮紅、剪影圓潤；反派與暗影怪物亦維持「調皮神祕童話反派」造型與飽和奇幻色調，避免恐怖寫實風格。
+
+### 2. 第 2～5 章色調與材質延伸對照表
+| 章節 | 主題 | 對齊第一章的色調與光影設定 | 底部道路材質（`y≈360..448`） |
+| :--- | :--- | :--- | :--- |
+| **Ch.2 迷霧動物森林** (`forest`) | 晨霧巨木與林間木屋 | 翠綠樹冠、藍綠薄霧空氣透視、穿透樹梢的金綠丁達爾光束、蘑菇燈與木屋暖窗光 | 鋪有青苔石板與落葉的林間泥土小徑 |
+| **Ch.3 魔法學院城** (`academy`) | 歐風石造魔法學園 | 薰衣草紫與晴空藍屋頂、象牙白石牆、彩繪玻璃暖金光、藤蔓書塔與漂浮微光 | 整齊淺米灰學院石磚大道，路緣點綴魔法小花與星塵草皮 |
+| **Ch.4 時光小鎮** (`town`) | 黃昏鐘樓與齒輪烘焙街 | 琥珀夕陽漫射金橘天空、紅磚半木構造店鋪、黃銅齒輪鐘樓地標、麵包坊與街燈暖光 | 暖紅棕鵝卵石街道，前景路緣有黃昏小草與石磚邊界 |
+| **Ch.5 沈默魔王城** (`castle`) | 星夜月光童話古堡 | 高彩度通透深靛紫星空（非死黑）、柔和滿月背光、銀灰石砌哥德童話尖塔、紫金魔法燭火 | 藍紫色月光石板長廊／城門石橋，邊緣點綴星光水晶簇 |
+
+### 3. 生圖固定風格鎖定詞（Prompt Anchors）
+- **場景／室內通用鎖定詞（Scene Style Anchor）**：
+  ```text
+  32-bit hi-bit pixel art, lush storybook fantasy RPG aesthetic inspired by Legend of Mana and Sea of Stars, warm dark-umber outlines (#2B1B24) instead of pure black, rich hand-crafted pixel clusters with smooth painterly 32-bit color ramps, no harsh dithering, cozy European fairytale craftsmanship, soft volumetric atmospheric depth, warm inviting window glow, crisp pixel details.
+  ```
+- **角色／怪物／NPC 去背圖表鎖定詞（Sprite Sheet Style Anchor）**：
+  ```text
+  32-bit hi-bit pixel art sprite sheet on solid flat #FF00FF magenta background, cute 2.5-head chibi fairytale RPG proportions, clean closed dark-umber (#2B1B24) pixel outlines, zero anti-aliasing or glow spill into the #FF00FF background, vibrant storybook shading, charming kid-friendly expression.
+  ```
+
+### 4. Phase 2～5 程式碼銜接檢查點
+- **Phase 2（`src/utils/weatherParticles.js`）**：Ch.3～5 升級 Hi-Bit 背景後，移除舊版 16-bit 方塊程式地標（旗幟、`drawClockTowerLandmark`、`drawPurpleTorch`），改由原畫呈現建築並疊加柔和 Hi-Bit 光暈與粒子。
+- **Phase 3（`src/components/InteriorScene.jsx`）**：將目前寫死給 `rest_orchard` 的壁爐／蒸氣座標改為依各章休息屋配置專屬光影；`wardrobe_room` 全身鏡裁切區（邏輯 `x=218..262, y=58..146`）與 `pet_greenhouse` 熱區需與新圖構圖對齊。
+- **Phase 5（`src/art/spriteLoader.js` & `src/components/BattleScreen.jsx`）**：將 `PixelIcon` / `PixelWordIcon` 寫死的 `size / 16` 改為 `size / cell.w` 動態縮放；將 `BattleScreen` 特效裁切寫死的 `32×32` 改為讀取 `fxAnimInfo.frameW` / `frameH`。
