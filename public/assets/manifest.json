@@ -4,7 +4,8 @@
     "forest": "/assets/backgrounds/forest.png",
     "academy": "/assets/backgrounds/academy.png",
     "town": "/assets/backgrounds/town.png",
-    "castle": "/assets/backgrounds/castle.png"
+    "castle": "/assets/backgrounds/castle.png",
+    "orchardTitle": "/assets/backgrounds/orchard_title.png"
   },
   "interiors": {
     "rest_orchard": "/assets/interiors/rest_orchard.png",
@@ -35,33 +36,37 @@
         8,
         9,
         10,
-        11
-      ],
-      "cast": [
+        11,
         12,
         13,
-        14
+        14,
+        15
       ],
-      "attack": [
-        15,
+      "cast": [
         16,
         17,
         18
       ],
-      "hurt": [
+      "attack": [
         19,
-        20
-      ],
-      "happy": [
+        20,
         21,
-        22,
+        22
+      ],
+      "hurt": [
         23,
         24
       ],
-      "rest": [
+      "happy": [
         25,
         26,
-        27
+        27,
+        28
+      ],
+      "rest": [
+        29,
+        30,
+        31
       ]
     },
     "body": "/assets/sprites/hero/body_sheet.png",
@@ -636,8 +641,8 @@
     },
     "lord_mute": {
       "sheet": "/assets/sprites/monsters/lord_mute.png",
-      "frameW": 48,
-      "frameH": 48,
+      "frameW": 144,
+      "frameH": 144,
       "poses": {
         "idle": [
           0,
@@ -663,7 +668,9 @@
           12,
           13
         ]
-      }
+      },
+      "footY": 132,
+      "hiBit": true
     }
   },
   "npcs": {

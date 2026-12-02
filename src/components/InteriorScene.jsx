@@ -323,7 +323,7 @@ export default function InteriorScene({
     const drawHeroAtLogical = (hx, hy, poseKey, flip, alpha = 1) => {
       const heroFrames = manifest.hero?.poses?.[poseKey] || manifest.hero?.poses?.idle || [0, 1, 2, 3];
       const t = save?.reduceMotion ? 0 : performance.now() / 1000;
-      const fps = poseKey === 'walk' ? 8 : poseKey === 'attack' ? 9 : poseKey === 'rest' ? 2 : 4;
+      const fps = poseKey === 'walk' ? 12 : poseKey === 'attack' ? 10 : poseKey === 'rest' ? 2 : 4;
       const fr = save?.reduceMotion ? heroFrames[0] : heroFrames[Math.floor(t * fps) % heroFrames.length];
       drawSceneHero(ctx, manifest, activeEquipped, fr, hx * S, hy * S, flip, 118, alpha);
     };
@@ -473,7 +473,7 @@ export default function InteriorScene({
         ctx.beginPath();
         ctx.rect(218 * S, 58 * S, 44 * S, 88 * S);
         ctx.clip();
-        drawHeroAtLogical(240, 134, mirrorPose, facingRef.current === 1, 0.42);
+        drawHeroAtLogical(240, 134, mirrorPose, facingRef.current === -1, 0.42);
         ctx.restore();
 
         if (!save?.reduceMotion && Math.floor(t * 3) % 2 === 0) {
@@ -750,21 +750,6 @@ export default function InteriorScene({
 
   return (
     <div className={`interior-stage-wrap pixel-subpanel ${curtainPhase !== 'open' ? 'is-transitioning' : ''}`}>
-      <div className="stage-banner-strip">
-        <div>
-          <strong>{titleText}</strong>
-          <span className="banner-en"> — 點擊室內家具互動，或點擊木門離開</span>
-        </div>
-        <button
-          type="button"
-          className="pixel-btn pixel-btn-xs pixel-btn-danger"
-          onClick={triggerExit}
-        >
-          <PixelIcon name="home" size={16} />
-          <span>走出小屋</span>
-        </button>
-      </div>
-
       <div className="world-canvas-container">
         <canvas
           ref={canvasRef}

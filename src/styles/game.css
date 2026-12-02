@@ -1496,39 +1496,70 @@ dialog.story-dialog::backdrop {
   gap: 10px;
 }
 
-/* -------- 2.0 STORY CUTSCENE & INLINE WORD PILL -------- */
+/* -------- 2.0 STORY CUTSCENE -------- */
 .cutscene-box {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 
-.cutscene-speaker-row {
+.cutscene-stage {
   display: flex;
-  align-items: flex-start;
-  gap: 14px;
-  padding: 14px;
+  align-items: center;
+  gap: 18px;
+  padding: 18px 22px;
   background: #fffdf6;
-  border: 3px solid var(--ink);
-  border-radius: 10px;
 }
 
 .cutscene-portrait {
-  width: 96px;
-  height: 96px;
+  width: 108px;
+  height: 108px;
   background: #f5dfbb;
   border: 3px solid var(--ink);
-  border-radius: 8px;
+  border-radius: 10px;
   display: grid;
   place-items: center;
   flex-shrink: 0;
 }
 
-.cutscene-text {
+.cutscene-text-col {
   flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 2px 4px;
+}
+
+.cutscene-speaker-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 2px dashed rgba(43, 27, 36, 0.2);
+}
+
+.cutscene-speaker-name {
+  font-size: 18px;
+  color: var(--ink);
+}
+
+.cutscene-line {
   font-size: 17px;
-  line-height: 1.7;
+  line-height: 1.75;
   margin: 0;
+  padding: 2px 4px;
+  color: var(--ink);
+}
+
+.cutscene-word-em {
+  padding: 1px 6px;
+  margin: 0 2px;
+  background: #fff0b8;
+  border-radius: 4px;
+  color: var(--ink);
+  font-weight: 900;
 }
 
 .cutscene-actions {
@@ -1536,28 +1567,14 @@ dialog.story-dialog::backdrop {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
 }
 
-.word-pill-inline {
-  display: inline-flex;
+.cutscene-nav-right {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 5px;
-  margin: 0 3px;
-  padding: 2px 8px;
-  vertical-align: middle;
-  background: #ffe999;
-  color: var(--ink);
-  border: 2px solid var(--ink);
-  border-radius: 6px;
-  font-weight: 900;
-  font-size: 15px;
-  cursor: pointer;
-  box-shadow: 0 2px 0 var(--ink);
-}
-
-.word-pill-inline:hover {
-  background: #fff3bd;
+  gap: 12px;
 }
 
 /* -------- REDUCED MOTION PROTECTORS -------- */
@@ -1827,19 +1844,23 @@ dialog.story-dialog::backdrop {
     height: 84px !important;
   }
 
-  .cutscene-speaker-row {
+  .cutscene-stage {
     flex-direction: column;
     align-items: center;
     text-align: center;
-    padding: 10px;
+    padding: 14px 16px;
+  }
+
+  .cutscene-speaker-row {
+    justify-content: center;
   }
 
   .cutscene-portrait {
-    width: 76px;
-    height: 76px;
+    width: 88px;
+    height: 88px;
   }
 
-  .cutscene-text {
+  .cutscene-line {
     font-size: 15px;
   }
 

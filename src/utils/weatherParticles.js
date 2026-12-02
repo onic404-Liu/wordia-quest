@@ -179,35 +179,40 @@ export function drawSunbeamsAndMotes(
         ? [235, 224, 255]
         : [255, 242, 186];
 
-  // Diagonal morning God Rays filtering from upper canopy/sky
+  // Diagonal morning God Rays anchored 1:1 to world space so light beams stay fixed to trees & ground
+  const spanW = 1024;
   const rays = [
     { x: 110, topW: 68, botW: 138, slant: 112, phase: 0.0 },
-    { x: 420, topW: 84, botW: 164, slant: 128, phase: 1.7 },
-    { x: 740, topW: 62, botW: 132, slant: 108, phase: 3.1 },
+    { x: 460, topW: 84, botW: 164, slant: 128, phase: 1.7 },
+    { x: 810, topW: 62, botW: 132, slant: 108, phase: 3.1 },
   ];
 
-  for (const r of rays) {
-    const parallaxX = ((r.x - camX * 0.25) % (canvasW + 220) + (canvasW + 220)) % (canvasW + 220) - 110;
-    const pulse = reduceMotion ? 0.11 : 0.08 + (Math.sin(time * 0.9 + r.phase) + 1) * 0.035;
-    const grad = ctx.createLinearGradient(parallaxX, 0, parallaxX + r.slant, canvasH * 0.92);
-    grad.addColorStop(0, `rgba(${rayPalette[0]}, ${rayPalette[1]}, ${rayPalette[2]}, ${(pulse * 1.25).toFixed(3)})`);
-    grad.addColorStop(0.65, `rgba(${rayPalette[0]}, ${rayPalette[1]}, ${rayPalette[2]}, ${(pulse * 0.55).toFixed(3)})`);
-    grad.addColorStop(1, `rgba(${rayPalette[0]}, ${rayPalette[1]}, ${rayPalette[2]}, 0)`);
+  const baseShift = ((Math.round(camX) % spanW) + spanW) % spanW;
+  for (let tile = -1; tile <= 1; tile += 1) {
+    for (const r of rays) {
+      const worldScreenX = r.x + tile * spanW - baseShift;
+      if (worldScreenX + r.slant + r.botW < -40 || worldScreenX > canvasW + 40) continue;
+      const pulse = reduceMotion ? 0.11 : 0.08 + (Math.sin(time * 0.9 + r.phase) + 1) * 0.035;
+      const grad = ctx.createLinearGradient(worldScreenX, 0, worldScreenX + r.slant, canvasH * 0.92);
+      grad.addColorStop(0, `rgba(${rayPalette[0]}, ${rayPalette[1]}, ${rayPalette[2]}, ${(pulse * 1.25).toFixed(3)})`);
+      grad.addColorStop(0.65, `rgba(${rayPalette[0]}, ${rayPalette[1]}, ${rayPalette[2]}, ${(pulse * 0.55).toFixed(3)})`);
+      grad.addColorStop(1, `rgba(${rayPalette[0]}, ${rayPalette[1]}, ${rayPalette[2]}, 0)`);
 
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.moveTo(parallaxX, 0);
-    ctx.lineTo(parallaxX + r.topW, 0);
-    ctx.lineTo(parallaxX + r.slant + r.botW, canvasH * 0.95);
-    ctx.lineTo(parallaxX + r.slant, canvasH * 0.95);
-    ctx.closePath();
-    ctx.fill();
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(worldScreenX, 0);
+      ctx.lineTo(worldScreenX + r.topW, 0);
+      ctx.lineTo(worldScreenX + r.slant + r.botW, canvasH * 0.95);
+      ctx.lineTo(worldScreenX + r.slant, canvasH * 0.95);
+      ctx.closePath();
+      ctx.fill();
+    }
   }
 
-  // Warm floating golden pollen & starlight motes
+  // Warm floating golden pollen & starlight motes anchored to world space
   const moteCount = canvasW >= 720 ? 18 : 10;
   for (let i = 0; i < moteCount; i += 1) {
-    const mx = Math.round(((i * 97 + time * (10 + (i % 4) * 3) - camX * 0.6) % canvasW + canvasW) % canvasW);
+    const mx = Math.round(((i * 97 + time * (8 + (i % 4) * 2) - camX) % canvasW + canvasW) % canvasW);
     const my = Math.round(28 + ((i * 53 + Math.sin(time * 1.4 + i) * 18) % (canvasH * 0.78)));
     const twinkle = reduceMotion ? 0.65 : 0.25 + (Math.sin(time * 3.2 + i * 1.3) + 1) * 0.35;
     ctx.fillStyle = `rgba(255, 246, 198, ${twinkle.toFixed(2)})`;

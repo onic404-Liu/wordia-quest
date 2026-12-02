@@ -6,9 +6,8 @@ import {
   NpcSpriteCanvas,
   PetSpriteCanvas,
   PixelIcon,
-  PixelWordIcon,
 } from '../art/spriteLoader.js';
-import { playSfx, speakChinese, speakEnglish } from '../utils/audio.js';
+import { playSfx, speakChinese } from '../utils/audio.js';
 import StoryDialog from './StoryDialog.jsx';
 
 const WORD_MAP = Object.fromEntries(WORDS.map((w) => [w.id, w]));
@@ -176,27 +175,13 @@ export default function StoryCutsceneModal({
               <p className="cutscene-line">
                 {segments.map((seg, idx) =>
                   seg.kind === 'word' ? (
-                    <button
-                      key={`${seg.wordObj.id}-${idx}`}
-                      type="button"
-                      className="word-pill-inline pixel-btn pixel-btn-xs pixel-btn-gold"
-                      title={`點擊聆聽 ${seg.wordObj.word}（${seg.wordObj.zh}）`}
-                      onClick={() => {
-                        playSfx('tap');
-                        speakEnglish(seg.wordObj.word, { slow: speechSlow });
-                      }}
-                    >
-                      <PixelWordIcon wordId={seg.wordObj.id} size={20} alt={seg.wordObj.word} />
-                      <span>{seg.wordObj.word}</span>
-                    </button>
+                    <strong key={`${seg.wordObj.id}-${idx}`} className="cutscene-word-em">
+                      {seg.wordObj.word}
+                    </strong>
                   ) : (
                     <React.Fragment key={idx}>{seg.value}</React.Fragment>
                   )
                 )}
-              </p>
-
-              <p className="cutscene-tip">
-                提示：點擊金色單字卡可以再聽一次英文發音！
               </p>
             </div>
           </div>
@@ -204,7 +189,7 @@ export default function StoryCutsceneModal({
           <div className="cutscene-actions">
             <button
               type="button"
-              className="pixel-btn pixel-btn-sm pixel-btn-secondary"
+              className="pixel-btn pixel-btn-md pixel-btn-secondary"
               onClick={() => {
                 playSfx('tap');
                 speakChinese(spokenText, { slow: speechSlow });
@@ -218,7 +203,7 @@ export default function StoryCutsceneModal({
               {!isLastPage && (
                 <button
                   type="button"
-                  className="pixel-btn pixel-btn-sm pixel-btn-ghost"
+                  className="pixel-btn pixel-btn-md pixel-btn-ghost"
                   onClick={() => {
                     playSfx('tap');
                     handleClose();

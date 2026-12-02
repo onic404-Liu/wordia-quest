@@ -28,10 +28,109 @@ import StoryCutsceneModal from './StoryCutsceneModal.jsx';
 
 const BATTLE_W = 960;
 const BATTLE_H = 360;
-const ROAD_TOP_Y = 290;
-const BATTLE_FOOT_Y = 322;
-const ANIM_IMPACT_MS = 950;
-const ANIM_TOTAL_MS = 1700;
+const ROAD_TOP_Y = 278;
+const BATTLE_FOOT_Y = 308;
+const ANIM_IMPACT_MS = 900;
+const ANIM_TOTAL_MS = 1650;
+
+function drawMeleeSlashArc(ctx, cx, cy, progress, colors) {
+  // Sweeping crescent blade trail right around the hero's swinging weapon (progress 0..1)
+  ctx.save();
+  ctx.translate(cx, cy);
+  const startAng = -1.25 + progress * 0.35;
+  const endAng = -0.35 + progress * 1.65;
+  const alpha = Math.sin(Math.min(1, progress) * Math.PI);
+
+  // Outer glow crescent
+  ctx.globalAlpha = alpha * 0.55;
+  ctx.fillStyle = colors.glow;
+  ctx.beginPath();
+  ctx.arc(0, 0, 68, startAng, endAng, false);
+  ctx.arc(-10, 2, 54, endAng, startAng, true);
+  ctx.closePath();
+  ctx.fill();
+
+  // Razor bright core crescent
+  ctx.globalAlpha = alpha * 0.95;
+  ctx.fillStyle = colors.core;
+  ctx.beginPath();
+  ctx.arc(2, 0, 62, startAng + 0.06, endAng - 0.04, false);
+  ctx.arc(-6, 1, 50, endAng - 0.04, startAng + 0.06, true);
+  ctx.closePath();
+  ctx.fill();
+
+  // White leading edge highlight
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(2, 0, 61, startAng + 0.1, endAng - 0.08, false);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawCrescentWave(ctx, x, y, radius, colors, isUltimate, t) {
+  // Forward-flying luminous Crescent Sword Wave (半月形劍氣波)
+  ctx.save();
+  ctx.translate(x, y);
+
+  // Speed wake lines & starlight trail behind the crescent
+  for (let i = 0; i < (isUltimate ? 7 : 4); i += 1) {
+    const offY = (i - (isUltimate ? 3 : 1.5)) * 18;
+    const len = 32 + ((i * 17 + Math.floor(t * 60)) % 28);
+    const grad = ctx.createLinearGradient(-12, offY, -12 - len, offY);
+    grad.addColorStop(0, colors.glow);
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(-14 - len, offY - 2, len, 4);
+  }
+
+  const layers = isUltimate
+    ? [
+        { dx: -18, r: radius * 0.84, glow: '#ff7eb6', core: '#ffe66d' },
+        { dx: 0, r: radius * 1.08, glow: '#64dfdf', core: '#ffffff' },
+      ]
+    : [{ dx: 0, r: radius, glow: colors.glow, core: colors.core }];
+
+  for (const lyr of layers) {
+    ctx.save();
+    ctx.translate(lyr.dx, 0);
+
+    // Soft radial aura
+    const aura = ctx.createRadialGradient(8, 0, lyr.r * 0.2, 4, 0, lyr.r * 1.25);
+    aura.addColorStop(0, colors.aura);
+    aura.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(4, 0, lyr.r * 1.25, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Outer vivid crescent body
+    ctx.fillStyle = lyr.glow;
+    ctx.beginPath();
+    ctx.arc(0, 0, lyr.r, -1.18, 1.18, false);
+    ctx.arc(-lyr.r * 0.36, 0, lyr.r * 0.94, 1.06, -1.06, true);
+    ctx.closePath();
+    ctx.fill();
+
+    // Inner razor-white crescent core
+    ctx.fillStyle = lyr.core;
+    ctx.beginPath();
+    ctx.arc(3, 0, lyr.r * 0.91, -1.02, 1.02, false);
+    ctx.arc(-lyr.r * 0.28, 0, lyr.r * 0.85, 0.92, -0.92, true);
+    ctx.closePath();
+    ctx.fill();
+
+    // Dark-umber crisp storybook rim on leading edge for contrast against bright backgrounds
+    ctx.strokeStyle = 'rgba(43, 27, 36, 0.45)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, lyr.r + 1, -1.15, 1.15, false);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+  ctx.restore();
+}
 
 export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
   const manifest = useAssetManifest();
@@ -95,7 +194,7 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
   const animRef = useRef({
     active: false,
     kind: 'idle', // 'player' | 'enemy' | 'heal' | 'ultimate' | 'pet' | 'purify'
-    fxKey: 'fireball',
+    fxKey: 'slash',
     startMs: 0,
     durationMs: ANIM_TOTAL_MS,
     impactMs: ANIM_IMPACT_MS,
@@ -224,21 +323,21 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
       drawSunbeamsAndMotes(ctx, BATTLE_W, BATTLE_H, t, 0, chapter.id, rm);
       drawChapterWeather(ctx, weatherRef.current, chapter.id, 0, t, BATTLE_W, ROAD_TOP_Y, false, rm);
 
-      const isCast = anim.active && elapsed < 320;
-      const isFly = anim.active && elapsed >= 320 && elapsed <= anim.impactMs;
+      const isPlayerSlash = anim.active && (anim.kind === 'player' || anim.kind === 'ultimate');
+      const isFly = anim.active && elapsed >= 240 && elapsed <= anim.impactMs;
       const isImpact = anim.active && elapsed >= anim.impactMs;
       const impactElapsed = isImpact ? elapsed - anim.impactMs : 0;
 
-      // Hero pose
+      // Hero pose: smooth 4-frame sword swing (windup -> lunge slash -> horizontal release)
       let heroPoseKey = battleEndRef.current === 'victory' ? 'happy' : 'idle';
       let heroDx = 0;
-      if (anim.active && (anim.kind === 'player' || anim.kind === 'ultimate' || anim.kind === 'heal')) {
-        if (elapsed < 320) {
-          heroPoseKey = 'cast';
-        } else if (elapsed < 650) {
+      if (isPlayerSlash) {
+        if (elapsed < 560) {
           heroPoseKey = 'attack';
-          heroDx = Math.round(Math.sin(((elapsed - 320) / 330) * Math.PI) * 38);
+          heroDx = Math.round(Math.sin((Math.min(560, elapsed) / 560) * Math.PI) * 46);
         }
+      } else if (anim.active && anim.kind === 'heal') {
+        if (elapsed < 480) heroPoseKey = 'cast';
       } else if (anim.active && anim.kind === 'enemy' && isImpact) {
         heroPoseKey = 'hurt';
         if (!rm && impactElapsed < 420) {
@@ -267,7 +366,7 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
         }
       }
 
-      // 2. Pet Sprite
+      // 2. Pet Sprite (grounded on cobblestone road)
       const petX = 148;
       const petInfo = manifest.pets[activePet.id];
       if (petInfo) {
@@ -279,24 +378,26 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
         const pFrames = petInfo.poses?.[petPose] || [0, 1, 2, 3];
         const pFr = rm ? pFrames[0] : pFrames[Math.floor(t * 6) % pFrames.length];
         const hopY = rm ? 0 : Math.round(Math.abs(Math.sin(t * 3.5)) * -6);
-        drawSoftShadow(ctx, petX, BATTLE_FOOT_Y, 22, 5, 0.34);
+        drawSoftShadow(ctx, petX, BATTLE_FOOT_Y, 24, 6, 0.54);
         drawScenePet(ctx, manifest, activePet.id, `s${petStage}`, pFr, petX, BATTLE_FOOT_Y + hopY, false, 78);
       }
 
-      // 3. Hero Sprite (grounded at BATTLE_FOOT_Y)
+      // 3. Hero Sprite (grounded at BATTLE_FOOT_Y on cobblestone road)
       const heroX = 268 + heroDx;
       const heroFrames = manifest.hero.poses[heroPoseKey] || [0, 1, 2, 3];
       let heroFr = heroFrames[0];
       if (!rm) {
         heroFr =
-          heroPoseKey === 'attack' || heroPoseKey === 'cast'
-            ? heroFrames[Math.min(heroFrames.length - 1, Math.floor((elapsed / 320) * heroFrames.length))]
-            : heroFrames[Math.floor(t * (heroPoseKey === 'happy' ? 6 : 4)) % heroFrames.length];
+          heroPoseKey === 'attack'
+            ? heroFrames[Math.min(heroFrames.length - 1, Math.floor((elapsed / 460) * heroFrames.length))]
+            : heroPoseKey === 'cast'
+              ? heroFrames[Math.min(heroFrames.length - 1, Math.floor((elapsed / 480) * heroFrames.length))]
+              : heroFrames[Math.floor(t * (heroPoseKey === 'happy' ? 6 : 4)) % heroFrames.length];
       }
-      drawSoftShadow(ctx, heroX, BATTLE_FOOT_Y, 32, 6, 0.38);
+      drawSoftShadow(ctx, heroX, BATTLE_FOOT_Y, 34, 7, 0.60);
       drawSceneHero(ctx, manifest, save.equipped, heroFr, heroX, BATTLE_FOOT_Y, false, 132, 1);
 
-      // 4. Monster / Boss Sprite
+      // 4. Monster / Boss Sprite (grounded at BATTLE_FOOT_Y on cobblestone road)
       const enemyX = 706 + enemyDx;
       const mInfo = manifest.monsters[enemy.spriteId];
       if (mInfo && (enemyHpRef.current > 0 || anim.active)) {
@@ -304,7 +405,14 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
         const mFr = rm
           ? mFrames[0]
           : mFrames[Math.floor(t * (enemyPoseKey === 'idle' ? 4 : 8)) % mFrames.length];
-        drawSoftShadow(ctx, enemyX, BATTLE_FOOT_Y, enemy.isBoss ? 54 : 34, enemy.isBoss ? 8 : 6, 0.38 * enemyAlpha);
+        drawSoftShadow(
+          ctx,
+          enemyX,
+          BATTLE_FOOT_Y,
+          enemy.isBoss ? 56 : 36,
+          enemy.isBoss ? 10 : 7,
+          0.62 * enemyAlpha
+        );
         drawSceneMonster(
           ctx,
           manifest,
@@ -318,52 +426,73 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
         );
       }
 
-      // 5. Multi-frame FX & Boss Signature Projectiles (scaled cleanly for 960x360)
+      // 5. Hi-Bit Sword Swing Crescent Arc + Crescent Energy Wave & Boss Projectiles
       const fxAnimInfo = manifest.props?.fxAnim;
       const fxAnimImg = fxAnimInfo ? manifest._images[fxAnimInfo.sheet] : null;
       const bossFxInfo = manifest.props?.bossFx;
       const bossFxImg = bossFxInfo ? manifest._images[bossFxInfo.sheet] : null;
 
+      const waveTheme =
+        anim.fxKey === 'fireball'
+          ? { glow: '#ff7034', core: '#ffe26a', aura: 'rgba(255, 128, 52, 0.36)' }
+          : anim.fxKey === 'shield'
+            ? { glow: '#48a4ff', core: '#e6f7ff', aura: 'rgba(72, 164, 255, 0.36)' }
+            : { glow: '#ffd24c', core: '#fffdf2', aura: 'rgba(255, 224, 102, 0.38)' };
+
       if (anim.active) {
+        // 5a. Melee Sword-Swing Crescent Slash Trail right at Hero's blade (110ms..430ms)
+        if (isPlayerSlash && elapsed >= 110 && elapsed <= 430) {
+          const swingProg = (elapsed - 110) / 320;
+          drawMeleeSlashArc(ctx, heroX + 36, BATTLE_FOOT_Y - 54, swingProg, waveTheme);
+        }
+
+        // 5b. Horizontal Crescent Sword Wave (player/ultimate) OR Enemy/Pet Projectile
+        if (isFly && anim.kind !== 'heal' && anim.kind !== 'purify') {
+          const p = Math.max(0, Math.min(1, (elapsed - 240) / (anim.impactMs - 240)));
+          if (isPlayerSlash) {
+            const waveX = Math.round(344 + (676 - 344) * p);
+            const waveY = BATTLE_FOOT_Y - 56;
+            drawCrescentWave(
+              ctx,
+              waveX,
+              waveY,
+              anim.kind === 'ultimate' ? 58 : 44,
+              waveTheme,
+              anim.kind === 'ultimate',
+              t
+            );
+          } else {
+            ctx.save();
+            ctx.imageSmoothingEnabled = false;
+            const fromHero = anim.kind !== 'enemy';
+            const startX = anim.kind === 'pet' ? petX + 28 : 656;
+            const endX = fromHero ? 682 : 282;
+            const curX = Math.floor(startX + (endX - startX) * p);
+            let arcY = Math.floor(BATTLE_FOOT_Y - 52 - Math.sin(p * Math.PI) * 42);
+
+            if (anim.kind === 'enemy' && enemy.isBoss) {
+              if (enemy.spriteId === 'bear_king') {
+                arcY = BATTLE_FOOT_Y - 32;
+              } else if (enemy.spriteId === 'chalk_boss' || enemy.spriteId === 'lord_mute') {
+                arcY = Math.floor(54 + p * (BATTLE_FOOT_Y - 96));
+              }
+            }
+
+            if (anim.kind === 'enemy' && enemy.isBoss && bossFxImg && bossFxInfo.bosses?.[enemy.spriteId]) {
+              const bFrames = bossFxInfo.bosses[enemy.spriteId];
+              const bf = bFrames[Math.floor(elapsed / 90) % bFrames.length];
+              ctx.drawImage(bossFxImg, bf * 32, 0, 32, 32, curX - 40, arcY - 40, 80, 80);
+            } else if (fxAnimImg) {
+              const frames = fxAnimInfo.poses?.fireball || [6, 7, 8];
+              const ff = frames[Math.floor(elapsed / 85) % frames.length];
+              ctx.drawImage(fxAnimImg, ff * 32, 0, 32, 32, curX - 36, arcY - 36, 72, 72);
+            }
+            ctx.restore();
+          }
+        }
+
         ctx.save();
         ctx.imageSmoothingEnabled = false;
-
-        // Cast Charge Halo
-        if (isCast && (anim.kind === 'player' || anim.kind === 'ultimate') && fxAnimImg) {
-          const chFrames = fxAnimInfo.poses?.charge || [0, 1, 2];
-          const cf = chFrames[Math.floor(elapsed / 95) % chFrames.length];
-          ctx.drawImage(fxAnimImg, cf * 32, 0, 32, 32, heroX - 8, BATTLE_FOOT_Y - 88, 76, 76);
-        }
-
-        // Flying Projectile
-        if (isFly && anim.kind !== 'heal' && anim.kind !== 'purify') {
-          const p = Math.max(0, Math.min(1, (elapsed - 320) / (anim.impactMs - 320)));
-          const fromHero = anim.kind !== 'enemy';
-          const startX = anim.kind === 'pet' ? petX + 28 : fromHero ? 314 : 656;
-          const endX = fromHero ? 682 : 282;
-          const curX = Math.floor(startX + (endX - startX) * p);
-          let arcY = Math.floor(BATTLE_FOOT_Y - 52 - Math.sin(p * Math.PI) * 48);
-
-          if (anim.kind === 'enemy' && enemy.isBoss) {
-            if (enemy.spriteId === 'bear_king') {
-              arcY = BATTLE_FOOT_Y - 32;
-            } else if (enemy.spriteId === 'chalk_boss' || enemy.spriteId === 'lord_mute') {
-              arcY = Math.floor(54 + p * (BATTLE_FOOT_Y - 96));
-            }
-          }
-
-          if (anim.kind === 'enemy' && enemy.isBoss && bossFxImg && bossFxInfo.bosses?.[enemy.spriteId]) {
-            const bFrames = bossFxInfo.bosses[enemy.spriteId];
-            const bf = bFrames[Math.floor(elapsed / 90) % bFrames.length];
-            ctx.drawImage(bossFxImg, bf * 32, 0, 32, 32, curX - 40, arcY - 40, 80, 80);
-          } else if (fxAnimImg) {
-            const group = anim.kind === 'enemy' ? 'fireball' : anim.fxKey || 'fireball';
-            const frames = fxAnimInfo.poses?.[group] || [6, 7, 8];
-            const ff = frames[Math.floor(elapsed / 85) % frames.length];
-            ctx.drawImage(fxAnimImg, ff * 32, 0, 32, 32, curX - 38, arcY - 38, 76, 76);
-          }
-        }
-
         // Heal Effect
         if (anim.kind === 'heal' && fxAnimImg && elapsed < 1200) {
           const hFrames = fxAnimInfo.poses?.heal || [12, 13, 14, 15];
@@ -378,15 +507,24 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
           const pf = pFrames[Math.floor(elapsed / 140) % pFrames.length];
           ctx.drawImage(fxAnimImg, pf * 32, 0, 32, 32, enemyX - 44, BATTLE_FOOT_Y - 96, 88, 88);
         }
-
         ctx.restore();
 
-        // Impact Burst + Floating Damage Badge
+        // Impact Diagonal Slash Flash + Sparks + Floating Damage Badge
         if (isImpact && anim.kind !== 'purify') {
           const targetX = anim.kind === 'enemy' ? heroX : anim.kind === 'heal' ? heroX : enemyX;
-          const targetY = BATTLE_FOOT_Y - 52;
+          const targetY = BATTLE_FOOT_Y - 54;
           if (impactElapsed < 480) {
             const sp = impactElapsed / 480;
+            if (isPlayerSlash && sp < 0.65) {
+              ctx.save();
+              ctx.strokeStyle = '#ffffff';
+              ctx.lineWidth = Math.max(2, 7 * (1 - sp));
+              ctx.beginPath();
+              ctx.moveTo(targetX - 36, targetY - 34);
+              ctx.lineTo(targetX + 36, targetY + 34);
+              ctx.stroke();
+              ctx.restore();
+            }
             const rad = 16 + sp * 48;
             const sparkCols = anim.kind === 'enemy' ? ['#ee5656', '#a670e8'] : ['#ffd24c', '#ff923e', '#fff8eb'];
             for (let k = 0; k < 10; k += 1) {

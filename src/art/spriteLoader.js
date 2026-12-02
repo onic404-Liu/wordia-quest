@@ -186,9 +186,9 @@ export function HeroSpriteCanvas({
   const poseFrames = manifest?.hero?.poses?.[pose] || manifest?.hero?.poses?.idle || [0, 1, 2, 3];
   const fps =
     pose === 'walk'
-      ? 8
+      ? 12
       : pose === 'attack'
-        ? 9
+        ? 10
         : pose === 'cast' || pose === 'happy'
           ? 6
           : pose === 'rest'
@@ -383,15 +383,28 @@ export function NpcSpriteCanvas({
 
 // --- Shared 32-bit Hi-Bit Scene Canvas Renderers (grounded at footX, footY) ---
 
-export function drawSoftShadow(ctx, cx, footY, rx, ry = 5, alpha = 0.34) {
+export function drawSoftShadow(ctx, cx, footY, rx, ry = 7, alpha = 0.56) {
   ctx.save();
-  ctx.fillStyle = `rgba(34, 20, 28, ${(alpha * 0.45).toFixed(2)})`;
+  const x = Math.round(cx);
+  const y = Math.round(footY - 1);
+  const outerRx = Math.max(8, Math.round(rx * 1.25));
+  const outerRy = Math.max(4, Math.round(ry * 1.35));
+  const grad = ctx.createRadialGradient(x, y, Math.max(2, Math.round(rx * 0.15)), x, y, outerRx);
+  grad.addColorStop(0, `rgba(28, 16, 22, ${Math.min(0.85, alpha * 1.15).toFixed(2)})`);
+  grad.addColorStop(0.58, `rgba(38, 22, 30, ${(alpha * 0.72).toFixed(2)})`);
+  grad.addColorStop(1, 'rgba(38, 22, 30, 0)');
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(1, outerRy / outerRx);
+  ctx.fillStyle = grad;
   ctx.beginPath();
-  ctx.ellipse(Math.round(cx), Math.round(footY), Math.round(rx * 1.18), Math.round(ry * 1.25), 0, 0, Math.PI * 2);
+  ctx.arc(0, 0, outerRx, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = `rgba(34, 20, 28, ${alpha.toFixed(2)})`;
+  ctx.restore();
+
+  ctx.fillStyle = `rgba(28, 16, 22, ${(alpha * 0.75).toFixed(2)})`;
   ctx.beginPath();
-  ctx.ellipse(Math.round(cx), Math.round(footY), Math.round(rx * 0.82), Math.round(ry * 0.82), 0, 0, Math.PI * 2);
+  ctx.ellipse(x, y, Math.round(rx * 0.76), Math.max(3, Math.round(ry * 0.72)), 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }

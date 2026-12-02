@@ -57,7 +57,7 @@ export default function TitleScreen({
 
     const render = (now) => {
       const t = save.reduceMotion ? 0 : (now - start) / 1000;
-      const bg = manifest._images[manifest.backgrounds.orchard];
+      const bg = manifest._images[manifest.backgrounds.orchardTitle || manifest.backgrounds.orchard];
       ctx.clearRect(0, 0, 960, 320);
       if (bg) {
         const maxPan = Math.max(0, bg.width - 960);

@@ -38,8 +38,8 @@ const VIEW_W = 480;
 const S = 2;
 const CANVAS_W = 960;
 const CANVAS_H = 448;
-const ROAD_Y_PX = 378;
-const FOOT_Y_PX = 410;
+const ROAD_Y_PX = 358;
+const FOOT_Y_PX = 396;
 
 export default function AdventureScreen({
   save,
@@ -290,8 +290,9 @@ export default function AdventureScreen({
 
   // Main 16-bit Pixel World Render & Movement Loop (480x224) — decoupled from modal/save churn!
   useEffect(() => {
+    if (interiorType) return undefined;
     const canvas = canvasRef.current;
-    if (!canvas || !manifest?._images) return;
+    if (!canvas || !manifest?._images) return undefined;
     const ctx = canvas.getContext('2d');
     ctx.imageSmoothingEnabled = false;
     let rafId = 0;
@@ -360,18 +361,20 @@ export default function AdventureScreen({
       const camX = Math.max(0, Math.min(LANE_WIDTH - VIEW_W, heroXRef.current - VIEW_W / 2));
       const isHiBitChap = Boolean(manifest.hiBitChapters?.[chapter.id]);
 
-      // --- LAYER 0 & 1: Parallax 32-bit Hi-Bit Backdrop ---
+      // --- LAYER 0 & 1: 1:1 World-Locked Seamless Hi-Bit Backdrop ---
       ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
       const bgImg = manifest._images[chapter.bgPath];
       if (bgImg) {
         if (isHiBitChap) {
           ctx.imageSmoothingEnabled = true;
           ctx.imageSmoothingQuality = 'high';
-          const srcW = Math.min(CANVAS_W, bgImg.width);
+          const tileW = bgImg.width;
           const srcH = Math.min(CANVAS_H, bgImg.height);
-          const bgMaxScroll = Math.max(0, bgImg.width - srcW);
-          const bgOffset = Math.floor((camX / (LANE_WIDTH - VIEW_W)) * bgMaxScroll);
-          ctx.drawImage(bgImg, bgOffset, 0, srcW, srcH, 0, 0, CANVAS_W, CANVAS_H);
+          const worldScrollPx = Math.round(camX * S);
+          const startX = -(((worldScrollPx % tileW) + tileW) % tileW);
+          for (let dx = startX; dx < CANVAS_W; dx += tileW) {
+            ctx.drawImage(bgImg, 0, 0, tileW, srcH, dx, 0, tileW, CANVAS_H);
+          }
         } else {
           ctx.imageSmoothingEnabled = false;
           const bgMaxScroll = Math.max(0, bgImg.width - VIEW_W);
@@ -411,7 +414,7 @@ export default function AdventureScreen({
         if (sx < -180 || sx > CANVAS_W + 180) continue;
 
         if (nd.kind === 'rest') {
-          drawSoftShadow(ctx, sx, ROAD_Y_PX + 10, 66, 9, 0.32);
+          drawSoftShadow(ctx, sx, ROAD_Y_PX + 12, 70, 10, 0.52);
           drawSceneProp(ctx, manifest, 'rest_house', 0, sx, ROAD_Y_PX + 12, 162, 162);
           // Warm drifting chimney smoke puffs
           for (let i = 0; i < 3; i += 1) {
@@ -428,11 +431,11 @@ export default function AdventureScreen({
             ctx.fill();
           }
         } else if (nd.kind === 'shop') {
-          drawSoftShadow(ctx, sx, ROAD_Y_PX + 10, 62, 8, 0.32);
+          drawSoftShadow(ctx, sx, ROAD_Y_PX + 12, 66, 9, 0.52);
           drawSceneProp(ctx, manifest, 'shop_stall', 0, sx, ROAD_Y_PX + 12, 146, 146);
         } else if (nd.kind === 'npc') {
           const fr = curSave.reduceMotion ? 0 : Math.floor(t * 3) % 4;
-          drawSoftShadow(ctx, sx, FOOT_Y_PX, 26, 5, 0.34);
+          drawSoftShadow(ctx, sx, FOOT_Y_PX, 28, 7, 0.56);
           drawSceneNpc(ctx, manifest, nd.id, fr, sx, FOOT_Y_PX, 88);
         } else if (nd.kind === 'chest') {
           const fr = nd.opened
@@ -442,34 +445,34 @@ export default function AdventureScreen({
             : curSave.reduceMotion
               ? 0
               : Math.floor(t * 2.5) % 2;
-          drawSoftShadow(ctx, sx, FOOT_Y_PX, 28, 5, 0.34);
-          drawSceneProp(ctx, manifest, 'chest', fr, sx, FOOT_Y_PX + 2, 76, 76);
+          drawSoftShadow(ctx, sx, FOOT_Y_PX + 2, 30, 7, 0.56);
+          drawSceneProp(ctx, manifest, 'chest', fr, sx, FOOT_Y_PX + 2, 78, 78);
         } else if (nd.kind === 'monster') {
           if (!nd.defeated) {
             const patrolX = sx + (curSave.reduceMotion ? 0 : Math.round(Math.sin(t * 1.4 + nd.x) * 26));
             const fr = curSave.reduceMotion ? 0 : Math.floor(t * 4) % 4;
-            drawSoftShadow(ctx, patrolX, FOOT_Y_PX, 28, 5, 0.35);
+            drawSoftShadow(ctx, patrolX, FOOT_Y_PX, 32, 7, 0.58);
             drawSceneMonster(ctx, manifest, nd.enemy.spriteId, false, fr, patrolX, FOOT_Y_PX, 1, 86);
           }
         } else if (nd.kind === 'boss') {
           const gateFr = curSave.reduceMotion ? 0 : Math.floor(t * 2) % 2;
-          drawSoftShadow(ctx, sx + 68, ROAD_Y_PX + 12, 58, 8, 0.3);
+          drawSoftShadow(ctx, sx + 68, ROAD_Y_PX + 14, 62, 9, 0.50);
           drawSceneProp(ctx, manifest, 'boss_gate', gateFr, sx + 68, ROAD_Y_PX + 14, 152, 160);
           if (!nd.defeated) {
             const fr = curSave.reduceMotion ? 0 : Math.floor(t * 4) % 4;
-            drawSoftShadow(ctx, sx, FOOT_Y_PX + 2, 48, 7, 0.38);
+            drawSoftShadow(ctx, sx, FOOT_Y_PX + 2, 52, 9, 0.62);
             drawSceneMonster(ctx, manifest, nd.enemy.spriteId, true, fr, sx, FOOT_Y_PX + 2, 1, 136);
           }
         }
       }
 
-      // --- LAYER 4: Companion Pet + Hero (grounded at FOOT_Y_PX) ---
+      // --- LAYER 4: Companion Pet + Hero (grounded at FOOT_Y_PX on cobblestone road) ---
       const petSx = Math.round((petXRef.current - camX) * S);
       const curPetId = curSave.activePetId || 'pip';
       const curPetStage = getPetStage(curSave.pets?.[curPetId]?.xp || 0);
       const pFr = curSave.reduceMotion ? 0 : Math.floor(t * 5) % 4;
       const hopY = curSave.reduceMotion ? 0 : Math.round(Math.abs(Math.sin(t * 4)) * -5);
-      drawSoftShadow(ctx, petSx, FOOT_Y_PX, 20, 4, 0.32);
+      drawSoftShadow(ctx, petSx, FOOT_Y_PX, 22, 6, 0.54);
       drawScenePet(
         ctx,
         manifest,
@@ -486,9 +489,9 @@ export default function AdventureScreen({
       const heroPose = moving ? manifest.hero.poses.walk : manifest.hero.poses.idle;
       const heroFr = curSave.reduceMotion
         ? heroPose[0]
-        : heroPose[Math.floor(t * (moving ? 8 : 4)) % heroPose.length];
+        : heroPose[Math.floor(t * (moving ? 12 : 4)) % heroPose.length];
 
-      drawSoftShadow(ctx, heroSx, FOOT_Y_PX, 28, 5, 0.38);
+      drawSoftShadow(ctx, heroSx, FOOT_Y_PX, 31, 7, 0.60);
       drawSceneHero(
         ctx,
         manifest,
@@ -508,7 +511,7 @@ export default function AdventureScreen({
         ctx.fill();
       }
 
-      // --- LAYER 5: Dynamic 32-bit Hi-Bit God Rays, Motes & Chapter Weather ---
+      // --- LAYER 5: Dynamic 32-bit Hi-Bit God Rays, Motes & Chapter Weather (1:1 world-locked) ---
       drawSunbeamsAndMotes(ctx, CANVAS_W, CANVAS_H, t, camX * S, chapter.id, curSave.reduceMotion);
       const isBossDown = curSave.defeatedNodes.includes(chapter.boss.id);
       drawChapterWeather(
@@ -530,7 +533,7 @@ export default function AdventureScreen({
 
     rafId = requestAnimationFrame(frameLoop);
     return () => cancelAnimationFrame(rafId);
-  }, [manifest, chapter, save.reduceMotion]);
+  }, [manifest, chapter, save.reduceMotion, interiorType]);
 
   const handleCanvasClick = (e) => {
     unlockAudio();
