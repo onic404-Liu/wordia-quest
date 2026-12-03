@@ -644,7 +644,7 @@ export default function MinigameModal({ open, onClose, save, onUpdateSave }) {
             <span>{flipFeedback}</span>
           </div>
 
-          <div className={`minigame-grid ${isLow ? 'grid-low' : 'grid-high'}`}>
+          <div className={`minigame-grid ${isLow ? 'is-low-grade' : ''}`}>
             {flipDeck.map((card) => {
               const isMatched = matchedWordIds.includes(card.wordId);
               const isFlipped = isMatched || flippedUids.includes(card.uid);
