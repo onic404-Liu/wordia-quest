@@ -25,12 +25,12 @@ const HOTSPOTS = {
     { id: 'exit', label: '走出小屋', icon: 'home', x: 422, box: [390, 68, 454, 196] },
   ],
   wardrobe: [
-    { id: 'hat', label: '帽子展示架', icon: 'wardrobe', x: 78, box: [44, 72, 112, 166] },
-    { id: 'outfit', label: '服裝衣架', icon: 'wardrobe', x: 156, box: [122, 82, 190, 166] },
-    { id: 'mirror', label: '全身試衣鏡 (切換動作)', icon: 'sparkle', x: 240, box: [204, 46, 276, 188] },
-    { id: 'weapon', label: '武器陳列架', icon: 'sword', x: 320, box: [290, 68, 350, 144] },
-    { id: 'style', label: '髮型梳妝台', icon: 'star', x: 372, box: [350, 108, 396, 170] },
-    { id: 'exit', label: '離開試衣間', icon: 'home', x: 422, box: [400, 72, 446, 178] },
+    { id: 'outfit', label: '服裝衣架', icon: 'wardrobe', x: 82, box: [32, 74, 124, 202] },
+    { id: 'hat', label: '帽子展示架', icon: 'wardrobe', x: 166, box: [128, 78, 198, 194] },
+    { id: 'showcase', label: '勇者展示台 (切換動作)', icon: 'sparkle', x: 240, box: [202, 86, 282, 208] },
+    { id: 'weapon', label: '武器陳列架', icon: 'sword', x: 332, box: [292, 66, 372, 124] },
+    { id: 'style', label: '髮型梳妝台', icon: 'star', x: 338, box: [298, 126, 372, 194] },
+    { id: 'exit', label: '離開試衣間', icon: 'home', x: 426, box: [402, 72, 456, 200] },
   ],
   pets: [
     { id: 'nest', label: '孵化暖巢', icon: 'egg', x: 84, box: [44, 134, 126, 186] },
@@ -200,14 +200,14 @@ export default function InteriorScene({
       }
 
       if (type === 'wardrobe') {
-        if (spotId === 'mirror') {
+        if (spotId === 'showcase') {
           playSfx('tap');
           mirrorPoseIdxRef.current = (mirrorPoseIdxRef.current + 1) % MIRROR_POSES.length;
           heroXRef.current = 240;
           facingRef.current = 1;
           const nextPose = MIRROR_POSES[mirrorPoseIdxRef.current];
-          heroPoseOverrideRef.current = { pose: nextPose, until: now + 1800 };
-          spawnBurst(240, 108, ['#ffd269', '#fff8eb', '#b0e4ff'], 8);
+          heroPoseOverrideRef.current = { pose: nextPose, until: now + 2200 };
+          spawnBurst(240, 132, ['#ffd269', '#fff8eb', '#b0e4ff'], 10);
         } else {
           playSfx('tap');
           onSelectTab?.(spotId);
@@ -320,12 +320,13 @@ export default function InteriorScene({
     const isHiBitInt = Boolean(manifest.hiBitInteriors?.[interiorKey]);
     const spots = HOTSPOTS[type] || HOTSPOTS.rest;
 
-    const drawHeroAtLogical = (hx, hy, poseKey, flip, alpha = 1) => {
+    const drawHeroAtLogical = (hx, hy, poseKey, flip, alpha = 1, customSize = null) => {
       const heroFrames = manifest.hero?.poses?.[poseKey] || manifest.hero?.poses?.idle || [0, 1, 2, 3];
       const t = save?.reduceMotion ? 0 : performance.now() / 1000;
       const fps = poseKey === 'walk' ? 12 : poseKey === 'attack' ? 10 : poseKey === 'rest' ? 2 : 4;
       const fr = save?.reduceMotion ? heroFrames[0] : heroFrames[Math.floor(t * fps) % heroFrames.length];
-      drawSceneHero(ctx, manifest, activeEquipped, fr, hx * S, hy * S, flip, 118, alpha);
+      const sizePx = customSize || (type === 'wardrobe' ? 216 : 118);
+      drawSceneHero(ctx, manifest, activeEquipped, fr, hx * S, hy * S, flip, sizePx, alpha);
     };
 
     const render = (now) => {
@@ -356,7 +357,8 @@ export default function InteriorScene({
         }
       }
 
-      const desiredPetX = heroXRef.current - facingRef.current * 38;
+      const petGap = type === 'wardrobe' ? 68 : 38;
+      const desiredPetX = Math.max(52, Math.min(410, heroXRef.current - facingRef.current * petGap));
       petXRef.current += (desiredPetX - petXRef.current) * Math.min(1, dt * 6);
 
       // Nearest hotspot check
@@ -462,25 +464,23 @@ export default function InteriorScene({
           }
         }
       } else if (type === 'wardrobe') {
-        // Full-length mirror reflection inside (logical x=218..262, y=58..146)
-        const mirrorPose =
-          heroPoseOverrideRef.current.until > now && heroPoseOverrideRef.current.pose
-            ? heroPoseOverrideRef.current.pose
-            : moving
-              ? 'walk'
-              : MIRROR_POSES[mirrorPoseIdxRef.current];
+        // Warm boutique spotlight beam onto central crimson showcase rug (no mirror!)
         ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        const pulse = save?.reduceMotion ? 0.14 : 0.12 + (Math.sin(t * 2.2) + 1) * 0.025;
+        const spotGrad = ctx.createLinearGradient(480, 56, 480, 424);
+        spotGrad.addColorStop(0, `rgba(255, 236, 175, ${(pulse * 1.25).toFixed(3)})`);
+        spotGrad.addColorStop(0.75, `rgba(255, 224, 150, ${(pulse * 0.65).toFixed(3)})`);
+        spotGrad.addColorStop(1, 'rgba(255, 224, 150, 0)');
+        ctx.fillStyle = spotGrad;
         ctx.beginPath();
-        ctx.rect(218 * S, 58 * S, 44 * S, 88 * S);
-        ctx.clip();
-        drawHeroAtLogical(240, 134, mirrorPose, facingRef.current === -1, 0.42);
+        ctx.moveTo(418, 56);
+        ctx.lineTo(542, 56);
+        ctx.lineTo(638, 424);
+        ctx.lineTo(322, 424);
+        ctx.closePath();
+        ctx.fill();
         ctx.restore();
-
-        if (!save?.reduceMotion && Math.floor(t * 3) % 2 === 0) {
-          ctx.fillStyle = '#fff8eb';
-          ctx.fillRect(222 * S, 66 * S, 6, 6);
-          ctx.fillRect(254 * S, 124 * S, 4, 4);
-        }
       } else if (type === 'pets') {
         if (!save?.reduceMotion) {
           ctx.fillStyle = 'rgba(255, 245, 220, 0.68)';
@@ -615,7 +615,7 @@ export default function InteriorScene({
         );
       }
 
-      // 4. Hero Sprite
+      // 4. Hero Sprite (enlarged 216px showcase on center rug in wardrobe mode!)
       const override = heroPoseOverrideRef.current;
       const activePose =
         moving
@@ -625,10 +625,13 @@ export default function InteriorScene({
             : type === 'wardrobe'
               ? MIRROR_POSES[mirrorPoseIdxRef.current]
               : 'idle';
-      const heroDrawY = activePose === 'rest' ? FLOOR_Y - 26 : FLOOR_Y;
+      const baseFloorY = type === 'wardrobe' ? FLOOR_Y + 9 : FLOOR_Y;
+      const heroDrawY = activePose === 'rest' ? FLOOR_Y - 26 : baseFloorY;
       const heroDrawX = activePose === 'rest' ? 92 : heroXRef.current;
       if (activePose !== 'rest') {
-        drawSoftShadow(ctx, heroDrawX * S, FLOOR_Y_PX, 28, 5, 0.38);
+        const shRx = type === 'wardrobe' ? 52 : 30;
+        const shRy = type === 'wardrobe' ? 10 : 7;
+        drawSoftShadow(ctx, heroDrawX * S, heroDrawY * S, shRx, shRy, 0.56);
       }
       drawHeroAtLogical(heroDrawX, heroDrawY, activePose, facingRef.current === -1, 1);
 

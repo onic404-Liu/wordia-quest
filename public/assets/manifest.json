@@ -1812,6 +1812,7 @@
     "orchard": true
   },
   "hiBitInteriors": {
-    "rest_orchard": true
+    "rest_orchard": true,
+    "wardrobe_room": true
   }
 }

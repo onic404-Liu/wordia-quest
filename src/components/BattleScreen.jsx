@@ -17,6 +17,7 @@ import {
   genListenQuestion,
   genSentenceQuestion,
   genSpellQuestion,
+  genUltimateScrambleQuestion,
 } from '../utils/questionGen.js';
 import { xpForNextLevel } from '../utils/storage.js';
 import {
@@ -34,14 +35,12 @@ const ANIM_IMPACT_MS = 900;
 const ANIM_TOTAL_MS = 1650;
 
 function drawMeleeSlashArc(ctx, cx, cy, progress, colors) {
-  // Sweeping crescent blade trail right around the hero's swinging weapon (progress 0..1)
   ctx.save();
   ctx.translate(cx, cy);
   const startAng = -1.25 + progress * 0.35;
   const endAng = -0.35 + progress * 1.65;
   const alpha = Math.sin(Math.min(1, progress) * Math.PI);
 
-  // Outer glow crescent
   ctx.globalAlpha = alpha * 0.55;
   ctx.fillStyle = colors.glow;
   ctx.beginPath();
@@ -50,7 +49,6 @@ function drawMeleeSlashArc(ctx, cx, cy, progress, colors) {
   ctx.closePath();
   ctx.fill();
 
-  // Razor bright core crescent
   ctx.globalAlpha = alpha * 0.95;
   ctx.fillStyle = colors.core;
   ctx.beginPath();
@@ -59,7 +57,6 @@ function drawMeleeSlashArc(ctx, cx, cy, progress, colors) {
   ctx.closePath();
   ctx.fill();
 
-  // White leading edge highlight
   ctx.strokeStyle = '#ffffff';
   ctx.lineWidth = 3;
   ctx.beginPath();
@@ -69,11 +66,9 @@ function drawMeleeSlashArc(ctx, cx, cy, progress, colors) {
 }
 
 function drawCrescentWave(ctx, x, y, radius, colors, isUltimate, t) {
-  // Forward-flying luminous Crescent Sword Wave (半月形劍氣波)
   ctx.save();
   ctx.translate(x, y);
 
-  // Speed wake lines & starlight trail behind the crescent
   for (let i = 0; i < (isUltimate ? 7 : 4); i += 1) {
     const offY = (i - (isUltimate ? 3 : 1.5)) * 18;
     const len = 32 + ((i * 17 + Math.floor(t * 60)) % 28);
@@ -86,8 +81,9 @@ function drawCrescentWave(ctx, x, y, radius, colors, isUltimate, t) {
 
   const layers = isUltimate
     ? [
-        { dx: -18, r: radius * 0.84, glow: '#ff7eb6', core: '#ffe66d' },
-        { dx: 0, r: radius * 1.08, glow: '#64dfdf', core: '#ffffff' },
+        { dx: -24, r: radius * 0.82, glow: '#ff6b9d', core: '#ffe66d' },
+        { dx: -10, r: radius * 0.95, glow: '#72efdd', core: '#ffffff' },
+        { dx: 4, r: radius * 1.1, glow: '#ffd24c', core: '#ffffff' },
       ]
     : [{ dx: 0, r: radius, glow: colors.glow, core: colors.core }];
 
@@ -95,7 +91,6 @@ function drawCrescentWave(ctx, x, y, radius, colors, isUltimate, t) {
     ctx.save();
     ctx.translate(lyr.dx, 0);
 
-    // Soft radial aura
     const aura = ctx.createRadialGradient(8, 0, lyr.r * 0.2, 4, 0, lyr.r * 1.25);
     aura.addColorStop(0, colors.aura);
     aura.addColorStop(1, 'rgba(255, 255, 255, 0)');
@@ -104,7 +99,6 @@ function drawCrescentWave(ctx, x, y, radius, colors, isUltimate, t) {
     ctx.arc(4, 0, lyr.r * 1.25, 0, Math.PI * 2);
     ctx.fill();
 
-    // Outer vivid crescent body
     ctx.fillStyle = lyr.glow;
     ctx.beginPath();
     ctx.arc(0, 0, lyr.r, -1.18, 1.18, false);
@@ -112,7 +106,6 @@ function drawCrescentWave(ctx, x, y, radius, colors, isUltimate, t) {
     ctx.closePath();
     ctx.fill();
 
-    // Inner razor-white crescent core
     ctx.fillStyle = lyr.core;
     ctx.beginPath();
     ctx.arc(3, 0, lyr.r * 0.91, -1.02, 1.02, false);
@@ -120,7 +113,6 @@ function drawCrescentWave(ctx, x, y, radius, colors, isUltimate, t) {
     ctx.closePath();
     ctx.fill();
 
-    // Dark-umber crisp storybook rim on leading edge for contrast against bright backgrounds
     ctx.strokeStyle = 'rgba(43, 27, 36, 0.45)';
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -129,6 +121,119 @@ function drawCrescentWave(ctx, x, y, radius, colors, isUltimate, t) {
 
     ctx.restore();
   }
+  ctx.restore();
+}
+
+function drawBlazingFireball(ctx, x, y, t) {
+  // Roaring 32-bit Hi-Bit Spell Fireball (熾熱拼字火球 + 翻騰尾焰 + 火星)
+  ctx.save();
+  ctx.translate(x, y);
+
+  // Outer warm heat-haze aura
+  const aura = ctx.createRadialGradient(0, 0, 8, -8, 0, 56);
+  aura.addColorStop(0, 'rgba(255, 210, 80, 0.65)');
+  aura.addColorStop(0.5, 'rgba(255, 84, 32, 0.35)');
+  aura.addColorStop(1, 'rgba(255, 50, 12, 0)');
+  ctx.fillStyle = aura;
+  ctx.beginPath();
+  ctx.arc(-6, 0, 56, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Streaming flame tail tongues
+  for (let i = 0; i < 5; i += 1) {
+    const wob = Math.sin(t * 24 + i * 1.4) * 6;
+    const len = 42 + (i % 3) * 14;
+    const ty = (i - 2) * 7 + wob * 0.5;
+    ctx.fillStyle = i % 2 === 0 ? '#e63928' : '#ff7b29';
+    ctx.beginPath();
+    ctx.moveTo(4, ty - 11);
+    ctx.quadraticCurveTo(-len * 0.55, ty + wob, -len, ty);
+    ctx.quadraticCurveTo(-len * 0.45, ty + 10, 4, ty + 11);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Trailing glowing embers
+  for (let k = 0; k < 6; k += 1) {
+    const ex = -24 - ((k * 19 + Math.floor(t * 90)) % 52);
+    const ey = Math.round(Math.sin(t * 14 + k * 2.1) * 16);
+    ctx.fillStyle = k % 2 === 0 ? '#ffe66d' : '#ff923e';
+    ctx.fillRect(ex, ey, 5, 5);
+  }
+
+  // Crimson-orange outer fireball sphere
+  ctx.fillStyle = '#2b1b24';
+  ctx.beginPath();
+  ctx.arc(4, 0, 26, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#eb4526';
+  ctx.beginPath();
+  ctx.arc(4, 0, 24, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Golden-amber middle flame swirl
+  ctx.fillStyle = '#ffa62b';
+  ctx.beginPath();
+  ctx.arc(6, Math.sin(t * 20) * 2, 18, 0, Math.PI * 2);
+  ctx.fill();
+
+  // White-hot core
+  ctx.fillStyle = '#fff9d6';
+  ctx.beginPath();
+  ctx.arc(9, 0, 11, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawHeroShieldAura(ctx, cx, cy, t, turnsLeft, expandBoost = 0) {
+  // Protective Damage-Reduction Rune Dome Aura around Hero (句型護盾減傷光罩)
+  ctx.save();
+  ctx.translate(cx, cy);
+  const pulse = 1 + Math.sin(t * 3.8) * 0.035 + expandBoost * 0.14;
+  const rx = Math.round(58 * pulse);
+  const ry = Math.round(66 * pulse);
+
+  // Translucent sky-gold protective dome fill
+  const dome = ctx.createRadialGradient(0, -10, 14, 0, 0, ry);
+  dome.addColorStop(0, 'rgba(176, 236, 255, 0.06)');
+  dome.addColorStop(0.68, 'rgba(88, 196, 255, 0.18)');
+  dome.addColorStop(0.92, 'rgba(255, 224, 118, 0.38)');
+  dome.addColorStop(1, 'rgba(88, 196, 255, 0)');
+  ctx.fillStyle = dome;
+  ctx.beginPath();
+  ctx.ellipse(0, 2, rx + 6, ry + 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Crisp glowing double barrier ring
+  ctx.strokeStyle = 'rgba(116, 214, 255, 0.82)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.ellipse(0, 2, rx, ry, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(255, 236, 152, 0.72)';
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([10, 8]);
+  ctx.lineDashOffset = -t * 28;
+  ctx.beginPath();
+  ctx.ellipse(0, 2, rx - 6, ry - 6, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Orbiting shield rune diamonds (count reflects remaining shield turns!)
+  const orbCount = Math.max(1, turnsLeft);
+  for (let i = 0; i < orbCount; i += 1) {
+    const ang = t * 2.2 + (i * Math.PI * 2) / orbCount;
+    const ox = Math.cos(ang) * (rx + 2);
+    const oy = Math.sin(ang) * (ry * 0.45) + 10;
+    ctx.fillStyle = '#2b1b24';
+    ctx.fillRect(Math.round(ox) - 5, Math.round(oy) - 5, 10, 10);
+    ctx.fillStyle = '#ffe66d';
+    ctx.fillRect(Math.round(ox) - 3, Math.round(oy) - 3, 6, 6);
+  }
+
   ctx.restore();
 }
 
@@ -157,9 +262,12 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
   const [combo, setCombo] = useState(0);
   const [ultimateCharge, setUltimateCharge] = useState(0);
   const [petCooldown, setPetCooldown] = useState(0);
+  const [shieldTurns, setShieldTurns] = useState(0);
   const [activeSkill, setActiveSkill] = useState('listen');
   const [question, setQuestion] = useState(null);
   const [spellSlots, setSpellSlots] = useState([]);
+  const [ultBlocks, setUltBlocks] = useState([]);
+  const [ultMistakes, setUltMistakes] = useState(0);
   const [disabledChoices, setDisabledChoices] = useState([]);
   const [revealedSyllable, setRevealedSyllable] = useState(false);
   const [isAnimating, setIsAnimating] = useState(false);
@@ -180,8 +288,12 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
   const wrongWordsRef = useRef(save.wrongWords);
   wrongWordsRef.current = save.wrongWords;
   const recentIdsRef = useRef([]);
+  const recentUltIdsRef = useRef([]);
+  const initialSpokenRef = useRef(false);
   const spellBoostRef = useRef(false);
   const bonusGoldRef = useRef(0);
+  const shieldTurnsRef = useRef(0);
+  shieldTurnsRef.current = shieldTurns;
   const comboRef = useRef(0);
   comboRef.current = combo;
   const enemyHpRef = useRef(enemyHp);
@@ -323,21 +435,27 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
       drawSunbeamsAndMotes(ctx, BATTLE_W, BATTLE_H, t, 0, chapter.id, rm);
       drawChapterWeather(ctx, weatherRef.current, chapter.id, 0, t, BATTLE_W, ROAD_TOP_Y, false, rm);
 
-      const isPlayerSlash = anim.active && (anim.kind === 'player' || anim.kind === 'ultimate');
+      const isSwordSlash =
+        anim.active &&
+        (anim.kind === 'ultimate' || (anim.kind === 'player' && anim.fxKey !== 'fireball'));
+      const isSpellFireball = anim.active && anim.kind === 'player' && anim.fxKey === 'fireball';
       const isFly = anim.active && elapsed >= 240 && elapsed <= anim.impactMs;
       const isImpact = anim.active && elapsed >= anim.impactMs;
       const impactElapsed = isImpact ? elapsed - anim.impactMs : 0;
 
-      // Hero pose: smooth 4-frame sword swing (windup -> lunge slash -> horizontal release)
+      // Hero pose: sword swing for Listen/Ultimate, spellcast for Fireball/Heal/Shield!
       let heroPoseKey = battleEndRef.current === 'victory' ? 'happy' : 'idle';
       let heroDx = 0;
-      if (isPlayerSlash) {
+      if (isSwordSlash) {
         if (elapsed < 560) {
           heroPoseKey = 'attack';
           heroDx = Math.round(Math.sin((Math.min(560, elapsed) / 560) * Math.PI) * 46);
         }
-      } else if (anim.active && anim.kind === 'heal') {
-        if (elapsed < 480) heroPoseKey = 'cast';
+      } else if (isSpellFireball || (anim.active && (anim.kind === 'heal' || anim.kind === 'shield_cast'))) {
+        if (elapsed < 520) {
+          heroPoseKey = 'cast';
+          if (isSpellFireball) heroDx = Math.round(Math.sin((elapsed / 520) * Math.PI) * 14);
+        }
       } else if (anim.active && anim.kind === 'enemy' && isImpact) {
         heroPoseKey = 'hurt';
         if (!rm && impactElapsed < 420) {
@@ -345,7 +463,7 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
         }
       }
 
-      // Enemy pose
+      // Enemy pose (note: shield_cast & pure heal do NOT hurt enemy!)
       let enemyPoseKey = 'idle';
       let enemyDx = 0;
       let enemyAlpha = 1;
@@ -372,7 +490,10 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
       if (petInfo) {
         let petPose = 'idle';
         if (anim.active && anim.kind === 'pet') petPose = 'skill';
-        else if (battleEndRef.current === 'victory' || (anim.active && (anim.kind === 'player' || anim.kind === 'ultimate') && isImpact)) {
+        else if (
+          battleEndRef.current === 'victory' ||
+          (anim.active && (anim.kind === 'player' || anim.kind === 'ultimate' || anim.kind === 'shield_cast') && isImpact)
+        ) {
           petPose = 'cheer';
         }
         const pFrames = petInfo.poses?.[petPose] || [0, 1, 2, 3];
@@ -382,7 +503,7 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
         drawScenePet(ctx, manifest, activePet.id, `s${petStage}`, pFr, petX, BATTLE_FOOT_Y + hopY, false, 78);
       }
 
-      // 3. Hero Sprite (grounded at BATTLE_FOOT_Y on cobblestone road)
+      // 3. Hero Sprite + Persistent Damage-Reduction Shield Aura!
       const heroX = 268 + heroDx;
       const heroFrames = manifest.hero.poses[heroPoseKey] || [0, 1, 2, 3];
       let heroFr = heroFrames[0];
@@ -396,6 +517,13 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
       }
       drawSoftShadow(ctx, heroX, BATTLE_FOOT_Y, 34, 7, 0.60);
       drawSceneHero(ctx, manifest, save.equipped, heroFr, heroX, BATTLE_FOOT_Y, false, 132, 1);
+
+      const curShield = shieldTurnsRef.current;
+      const isShieldCasting = anim.active && anim.kind === 'shield_cast';
+      if (curShield > 0 || isShieldCasting) {
+        const castExpand = isShieldCasting ? Math.sin(Math.min(1, elapsed / 650) * Math.PI) : 0;
+        drawHeroShieldAura(ctx, heroX, BATTLE_FOOT_Y - 56, t, Math.max(1, curShield), castExpand);
+      }
 
       // 4. Monster / Boss Sprite (grounded at BATTLE_FOOT_Y on cobblestone road)
       const enemyX = 706 + enemyDx;
@@ -426,41 +554,55 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
         );
       }
 
-      // 5. Hi-Bit Sword Swing Crescent Arc + Crescent Energy Wave & Boss Projectiles
+      // 5. Distinct Skill Projectiles: Sword Crescent Wave vs Roaring Spell Fireball vs Boss Projectiles
       const fxAnimInfo = manifest.props?.fxAnim;
       const fxAnimImg = fxAnimInfo ? manifest._images[fxAnimInfo.sheet] : null;
       const bossFxInfo = manifest.props?.bossFx;
       const bossFxImg = bossFxInfo ? manifest._images[bossFxInfo.sheet] : null;
 
-      const waveTheme =
-        anim.fxKey === 'fireball'
-          ? { glow: '#ff7034', core: '#ffe26a', aura: 'rgba(255, 128, 52, 0.36)' }
-          : anim.fxKey === 'shield'
-            ? { glow: '#48a4ff', core: '#e6f7ff', aura: 'rgba(72, 164, 255, 0.36)' }
-            : { glow: '#ffd24c', core: '#fffdf2', aura: 'rgba(255, 224, 102, 0.38)' };
+      const slashTheme = { glow: '#ffd24c', core: '#fffdf2', aura: 'rgba(255, 224, 102, 0.38)' };
 
       if (anim.active) {
-        // 5a. Melee Sword-Swing Crescent Slash Trail right at Hero's blade (110ms..430ms)
-        if (isPlayerSlash && elapsed >= 110 && elapsed <= 430) {
+        // 5a. Melee Sword-Swing Crescent Slash Trail (Listen Slash & Rainbow Ultimate)
+        if (isSwordSlash && elapsed >= 110 && elapsed <= 430) {
           const swingProg = (elapsed - 110) / 320;
-          drawMeleeSlashArc(ctx, heroX + 36, BATTLE_FOOT_Y - 54, swingProg, waveTheme);
+          drawMeleeSlashArc(ctx, heroX + 36, BATTLE_FOOT_Y - 54, swingProg, slashTheme);
         }
 
-        // 5b. Horizontal Crescent Sword Wave (player/ultimate) OR Enemy/Pet Projectile
-        if (isFly && anim.kind !== 'heal' && anim.kind !== 'purify') {
+        // 5b. Spell Fireball Conjure Sparks (0..240ms)
+        if (isSpellFireball && elapsed < 240) {
+          const cp = elapsed / 240;
+          ctx.save();
+          ctx.fillStyle = `rgba(255, 132, 42, ${(0.35 + cp * 0.5).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(heroX + 38, BATTLE_FOOT_Y - 62, 10 + cp * 16, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#fff6c4';
+          ctx.beginPath();
+          ctx.arc(heroX + 38, BATTLE_FOOT_Y - 62, 6 + cp * 8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // 5c. Flying Projectile Phase
+        if (isFly && anim.kind !== 'heal' && anim.kind !== 'shield_cast' && anim.kind !== 'purify') {
           const p = Math.max(0, Math.min(1, (elapsed - 240) / (anim.impactMs - 240)));
-          if (isPlayerSlash) {
+          if (isSwordSlash) {
             const waveX = Math.round(344 + (676 - 344) * p);
             const waveY = BATTLE_FOOT_Y - 56;
             drawCrescentWave(
               ctx,
               waveX,
               waveY,
-              anim.kind === 'ultimate' ? 58 : 44,
-              waveTheme,
+              anim.kind === 'ultimate' ? 60 : 44,
+              slashTheme,
               anim.kind === 'ultimate',
               t
             );
+          } else if (isSpellFireball) {
+            const fbX = Math.round(320 + (684 - 320) * p);
+            const fbY = Math.round(BATTLE_FOOT_Y - 60 - Math.sin(p * Math.PI) * 26);
+            drawBlazingFireball(ctx, fbX, fbY, t);
           } else {
             ctx.save();
             ctx.imageSmoothingEnabled = false;
@@ -493,7 +635,6 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
 
         ctx.save();
         ctx.imageSmoothingEnabled = false;
-        // Heal Effect
         if (anim.kind === 'heal' && fxAnimImg && elapsed < 1200) {
           const hFrames = fxAnimInfo.poses?.heal || [12, 13, 14, 15];
           const hf = hFrames[Math.floor(elapsed / 120) % hFrames.length];
@@ -501,7 +642,6 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
           ctx.drawImage(fxAnimImg, hf * 32, 0, 32, 32, heroX - 38, BATTLE_FOOT_Y - 92 - lift, 76, 76);
         }
 
-        // Purify Effect on Enemy Defeat
         if (anim.kind === 'purify' && fxAnimImg) {
           const pFrames = fxAnimInfo.poses?.purify || [20, 21, 22, 23];
           const pf = pFrames[Math.floor(elapsed / 140) % pFrames.length];
@@ -509,13 +649,14 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
         }
         ctx.restore();
 
-        // Impact Diagonal Slash Flash + Sparks + Floating Damage Badge
+        // Impact Effects + Floating Damage/Buff Badge
         if (isImpact && anim.kind !== 'purify') {
-          const targetX = anim.kind === 'enemy' ? heroX : anim.kind === 'heal' ? heroX : enemyX;
+          const onHero = anim.kind === 'enemy' || anim.kind === 'heal' || anim.kind === 'shield_cast';
+          const targetX = onHero ? heroX : enemyX;
           const targetY = BATTLE_FOOT_Y - 54;
-          if (impactElapsed < 480) {
-            const sp = impactElapsed / 480;
-            if (isPlayerSlash && sp < 0.65) {
+          if (impactElapsed < 500 && anim.kind !== 'shield_cast') {
+            const sp = impactElapsed / 500;
+            if (isSwordSlash && sp < 0.65) {
               ctx.save();
               ctx.strokeStyle = '#ffffff';
               ctx.lineWidth = Math.max(2, 7 * (1 - sp));
@@ -524,9 +665,27 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
               ctx.lineTo(targetX + 36, targetY + 34);
               ctx.stroke();
               ctx.restore();
+            } else if (isSpellFireball) {
+              // Blazing fireball explosion ring!
+              ctx.save();
+              ctx.globalAlpha = Math.max(0, 1 - sp);
+              ctx.fillStyle = '#ff6d24';
+              ctx.beginPath();
+              ctx.arc(targetX, targetY, 18 + sp * 54, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = '#fff5b8';
+              ctx.beginPath();
+              ctx.arc(targetX, targetY, 10 + sp * 30, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
             }
             const rad = 16 + sp * 48;
-            const sparkCols = anim.kind === 'enemy' ? ['#ee5656', '#a670e8'] : ['#ffd24c', '#ff923e', '#fff8eb'];
+            const sparkCols =
+              anim.kind === 'enemy'
+                ? ['#ee5656', '#a670e8']
+                : isSpellFireball
+                  ? ['#ff4d1c', '#ffa62b', '#fff5b8']
+                  : ['#ffd24c', '#ff923e', '#fff8eb'];
             for (let k = 0; k < 10; k += 1) {
               const ang = (k / 10) * Math.PI * 2;
               ctx.fillStyle = sparkCols[k % sparkCols.length];
@@ -554,7 +713,7 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
   }, [manifest, chapter, activePet.id, petStage, save.equipped, enemy.spriteId, enemy.isBoss]);
 
   const loadQuestion = useCallback(
-    (skillType) => {
+    (skillType, { autoSpeak = true } = {}) => {
       activeSkillRef.current = skillType;
       setActiveSkill(skillType);
       setDisabledChoices([]);
@@ -566,7 +725,7 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
       if (skillType === 'listen') {
         q = genListenQuestion(chapter.id, save.difficulty, wrongWordsRef.current, recent);
         recentIdsRef.current = [...recent, q.target.id].slice(-6);
-        speakEnglish(q.target.word, { slow: save.speechSlow });
+        if (autoSpeak) speakEnglish(q.target.word, { slow: save.speechSlow });
       } else if (skillType === 'spell') {
         q = genSpellQuestion(chapter.id, save.difficulty, wrongWordsRef.current, recent);
         recentIdsRef.current = [...recent, q.target.id].slice(-6);
@@ -574,7 +733,7 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
           idx === q.prefilledIndex ? { id: `pre-${idx}`, ch: q.letters[idx], locked: true } : null
         );
         setSpellSlots(initSlots);
-        speakEnglish(q.target.word, { slow: save.speechSlow });
+        if (autoSpeak) speakEnglish(q.target.word, { slow: save.speechSlow });
       } else if (skillType === 'sentence') {
         q = genSentenceQuestion(chapter.id, save.difficulty, wrongWordsRef.current, recent);
         recentIdsRef.current = [...recent, q.sentence.id].slice(-6);
@@ -588,8 +747,20 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
   );
 
   useEffect(() => {
-    loadQuestion('listen');
+    initialSpokenRef.current = false;
+    loadQuestion('listen', { autoSpeak: false });
   }, [enemy.id, loadQuestion]);
+
+  // Wait until Boss intro cutscene closes + smooth entry beat before speaking the 1st English word!
+  useEffect(() => {
+    if (cutscene || initialSpokenRef.current || !question?.target?.word) return;
+    initialSpokenRef.current = true;
+    const delayMs = enemy.isBoss ? 680 : 380;
+    const timerId = setTimeout(() => {
+      speakEnglish(question.target.word, { slow: save.speechSlow });
+    }, delayMs);
+    return () => clearTimeout(timerId);
+  }, [cutscene, question, enemy.isBoss, save.speechSlow]);
 
   const recordWordResult = (wordId, isCorrect) => {
     if (!wordId) return;
@@ -724,17 +895,26 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
 
       if (enemy.isBoss) {
         if (chapter.id === 'castle') {
-          setCutscene({
-            title: EPILOGUE_SCRIPT.title,
-            pages: [...(chapStory?.bossPostPurify || []), ...(EPILOGUE_SCRIPT.pages || [])],
-            kind: 'epilogue',
-          });
+          const epiloguePages = [
+            ...(chapStory?.bossPostPurify || []),
+            ...(EPILOGUE_SCRIPT.pages || []),
+          ].filter((p) => p.speakerType !== 'pet');
+          if (epiloguePages.length > 0) {
+            setCutscene({
+              title: EPILOGUE_SCRIPT.title,
+              pages: epiloguePages,
+              kind: 'epilogue',
+            });
+          }
         } else if (chapStory?.bossPostPurify) {
-          setCutscene({
-            title: `${enemy.name} 的心聲`,
-            pages: chapStory.bossPostPurify,
-            kind: 'post',
-          });
+          const postPages = chapStory.bossPostPurify.filter((p) => p.speakerType !== 'pet');
+          if (postPages.length > 0) {
+            setCutscene({
+              title: `${enemy.name} 的心聲`,
+              pages: postPages,
+              kind: 'post',
+            });
+          }
         }
       }
     }, 680);
@@ -754,6 +934,37 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
       setUltimateCharge((c) => Math.min(3, c + 1));
       if (petCooldown > 0) setPetCooldown((c) => c - 1);
 
+      // Sentence Shield: Pure defensive Aura around Hero (no attack / zero monster damage!)
+      if (skillKind === 'sentence') {
+        const barrierHeal = 8;
+        const nextHeroHp = Math.min(maxHp, heroHp + barrierHeal);
+        playSfx('heal');
+        setShieldTurns(3);
+        setHeroHp(nextHeroHp);
+        setFeedback({
+          ok: true,
+          title: '句型護盾 AURA 展開！（減傷 60% 持續 3 次受擊 + 回復 8 HP）',
+          detail,
+        });
+
+        animRef.current = {
+          active: true,
+          kind: 'shield_cast',
+          fxKey: 'shield',
+          startMs: performance.now(),
+          durationMs: 1150,
+          impactMs: 220,
+          popText: '護盾 AURA +8HP',
+          popColor: '#8ce0ff',
+        };
+
+        scheduleTimer(() => {
+          setIsAnimating(false);
+          loadQuestion(activeSkillRef.current);
+        }, 1150);
+        return;
+      }
+
       const boost = spellBoostRef.current ? 12 : 0;
       spellBoostRef.current = false;
       const isHeal = skillKind === 'category';
@@ -764,8 +975,7 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
       const nextEnemyHp = Math.max(0, enemyHp - dmg);
       const nextHeroHp = isHeal ? Math.min(maxHp, heroHp + healAmt) : heroHp;
 
-      const fxKey =
-        skillKind === 'spell' ? 'fireball' : skillKind === 'sentence' ? 'shield' : isHeal ? 'heal' : 'slash';
+      const fxKey = skillKind === 'spell' ? 'fireball' : isHeal ? 'heal' : 'slash';
 
       playSfx('tap');
       setFeedback({ ok: true, title, detail });
@@ -803,7 +1013,12 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
       setCombo(0);
       spellBoostRef.current = false;
       if (petCooldown > 0) setPetCooldown((c) => c - 1);
-      const taken = Math.max(5, Math.round(enemy.atk * 0.75));
+      const rawTaken = Math.max(5, Math.round(enemy.atk * 0.75));
+      const shielded = shieldTurns > 0;
+      const taken = shielded ? Math.max(2, Math.round(rawTaken * 0.4)) : rawTaken;
+      if (shielded) {
+        setShieldTurns((s) => Math.max(0, s - 1));
+      }
       const nextHeroHp = Math.max(0, heroHp - taken);
       setFeedback({ ok: false, title, detail });
 
@@ -814,8 +1029,8 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
         startMs: performance.now(),
         durationMs: ANIM_TOTAL_MS,
         impactMs: ANIM_IMPACT_MS,
-        popText: `-${taken} HP`,
-        popColor: '#ffa2b2',
+        popText: shielded ? `護盾減傷 -${taken}` : `-${taken} HP`,
+        popColor: shielded ? '#8ce0ff' : '#ffa2b2',
       };
 
       scheduleTimer(() => {
@@ -888,8 +1103,15 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
 
   const keyHandlerRef = useRef(null);
   keyHandlerRef.current = (e) => {
-    if (cutscene || !question || question.type !== 'spell' || isAnimating || battleEnd) return;
+    if (cutscene || !question || isAnimating || battleEnd) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (question.type === 'ultimate_scramble') {
+      if (e.key === 'Backspace' && ultBlocks.length > 0) {
+        handleRemoveUltBlock(ultBlocks.length - 1);
+      }
+      return;
+    }
+    if (question.type !== 'spell') return;
     if (e.key === 'Backspace') {
       for (let i = spellSlots.length - 1; i >= 0; i -= 1) {
         if (spellSlots[i] && !spellSlots[i].locked) {
@@ -1043,23 +1265,41 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
     };
   };
 
-  // Limit Break Ultimate (1.7s Rainbow Finisher)
+  // Limit Break Ultimate: Opens Word-Block Sentence Scramble Trial!
   const handleUltimate = () => {
     if (ultimateCharge < 3 || isAnimating || battleEnd) return;
     unlockAudio();
+    playSfx('evolve');
+    const uq = genUltimateScrambleQuestion(save.difficulty, recentUltIdsRef.current);
+    recentUltIdsRef.current = [...recentUltIdsRef.current, uq.id].slice(-5);
+    setActiveSkill('ultimate');
+    setUltBlocks([]);
+    setUltMistakes(0);
+    setFeedback(null);
+    setQuestion(uq);
+    speakChinese(`彩虹終結技試煉！請拼出：${uq.zh}`, { slow: save.speechSlow });
+  };
+
+  const fireUltimateAttack = (uq, perfectFirstTry) => {
     setIsAnimating(true);
     setUltimateCharge(0);
     onUpdateSave((prev) => ({
       stats: { ...prev.stats, ultimatesUsed: (prev.stats.ultimatesUsed || 0) + 1 },
     }));
-    speakChinese('彩虹單字終結技！發射！', { slow: save.speechSlow });
-    const dmg = Math.round(heroAtk * 2.4);
+    speakEnglish(uq.fullSentence, { slow: save.speechSlow });
+
+    const mult = perfectFirstTry ? 2.8 : 2.2;
+    const bonusHeal = perfectFirstTry ? 20 : 0;
+    const dmg = Math.round(heroAtk * mult);
     const nextEnemyHp = Math.max(0, enemyHp - dmg);
+    const nextHeroHp = Math.min(maxHp, heroHp + bonusHeal);
 
     setFeedback({
       ok: true,
-      title: '彩虹單字終結技發動！',
-      detail: `對 ${enemy.name} 造成 ${dmg} 點超強光芒傷害！`,
+      title: perfectFirstTry
+        ? `完美一擊詠唱！彩虹終結技 MAX OVERDRIVE！（-${dmg} 傷害 / +${bonusHeal} HP）`
+        : `彩虹單字終結技發動！（-${dmg} 傷害）`,
+      detail: `${uq.fullSentence}（${uq.zh}）`,
     });
 
     animRef.current = {
@@ -1069,19 +1309,67 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
       startMs: performance.now(),
       durationMs: ANIM_TOTAL_MS,
       impactMs: ANIM_IMPACT_MS,
-      popText: `-${dmg}!`,
+      popText: perfectFirstTry ? `MAX -${dmg}!` : `-${dmg}!`,
       popColor: '#ffd24c',
     };
 
     scheduleTimer(() => {
       playSfx('ultimate');
+      if (bonusHeal > 0) setHeroHp(nextHeroHp);
       setEnemyHp(nextEnemyHp);
     }, ANIM_IMPACT_MS);
 
     scheduleTimer(() => {
       setIsAnimating(false);
-      if (nextEnemyHp <= 0) handleVictory(heroHp);
+      if (nextEnemyHp <= 0) {
+        handleVictory(nextHeroHp);
+      } else {
+        loadQuestion(activeSkillRef.current || 'listen');
+      }
     }, ANIM_TOTAL_MS);
+  };
+
+  const handlePickUltBlock = (blk) => {
+    if (!question || question.type !== 'ultimate_scramble' || isAnimating || battleEnd) return;
+    if (ultBlocks.some((b) => b.id === blk.id)) return;
+    playSfx('tap');
+    const next = [...ultBlocks, blk];
+    setUltBlocks(next);
+
+    if (next.length === question.targetWords.length) {
+      const formed = next.map((b) => b.word).join(' ');
+      const expected = question.targetWords.join(' ');
+      if (formed === expected) {
+        fireUltimateAttack(question, ultMistakes === 0);
+      } else {
+        playSfx('wrong');
+        setUltMistakes((m) => m + 1);
+        // Keep any consecutively correct leading words locked in place to guide the student!
+        const keepPrefix = [];
+        for (let i = 0; i < next.length; i += 1) {
+          if (next[i].word === question.targetWords[i]) {
+            keepPrefix.push(next[i]);
+          } else {
+            break;
+          }
+        }
+        setUltBlocks(keepPrefix);
+        speakEnglish(question.targetWords.slice(0, Math.min(3, question.targetWords.length)).join(' '), {
+          slow: true,
+        });
+        setFeedback({
+          ok: false,
+          title: '語序或單字差一點點喔！（大絕能量已保留，前面排對的字已幫你留住！）',
+          detail: `提示開頭：「${question.targetWords.slice(0, 2).join(' ')} ...」— 注意排除多餘的干擾單字塊！`,
+        });
+      }
+    }
+  };
+
+  const handleRemoveUltBlock = (idx) => {
+    if (isAnimating || battleEnd) return;
+    playSfx('tap');
+    setUltBlocks((prev) => prev.filter((_, i) => i !== idx));
   };
 
   const handleChoiceOption = (opt) => {
@@ -1089,22 +1377,28 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
     if (!question || battleEnd || isAnimating || feedback?.ok) return;
     if (question.type === 'listen' || question.type === 'category') {
       const ok = opt.id === question.target.id;
+      if (!ok) {
+        setDisabledChoices((prev) => (prev.includes(opt.id) ? prev : [...prev, opt.id]));
+      }
       speakEnglish(question.target.word, { slow: !ok || save.speechSlow });
       triggerTurnOutcome({
         ok,
         wordId: question.target.id,
         skillKind: question.type === 'listen' ? 'listen' : 'category',
-        title: ok ? `答對了！「${question.target.word}」` : '再聽一次發音，我們記起來！',
+        title: ok ? `答對了！「${question.target.word}」` : '再聽一次發音，已幫你排除錯誤選項！',
         detail: `${question.target.word}（${question.target.syllables}）= ${question.target.zh}`,
       });
     } else if (question.type === 'sentence') {
       const ok = opt === question.sentence.answer;
+      if (!ok) {
+        setDisabledChoices((prev) => (prev.includes(opt) ? prev : [...prev, opt]));
+      }
       speakEnglish(question.sentence.fullSentence, { slow: !ok || save.speechSlow });
       triggerTurnOutcome({
         ok,
         wordId: null,
         skillKind: 'sentence',
-        title: ok ? '句型護盾成功反擊！' : '聽聽正確的完整句子吧！',
+        title: ok ? '句型護盾展開！' : '聽聽正確的完整句子吧！（已排除錯誤選項）',
         detail: `${question.sentence.fullSentence}（${question.sentence.zh}）`,
       });
     }
@@ -1116,7 +1410,15 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
       <section className="battle-arena pixel-panel">
         <div className="battle-top-hud">
           <div className="fighter-hud">
-            <strong>{save.heroName}</strong>
+            <div className="fighter-name-line">
+              <strong>{save.heroName}</strong>
+              {shieldTurns > 0 && (
+                <span className="shield-aura-pill" title="句型護盾減傷 60% 生效中">
+                  <PixelIcon name="shield" size={14} />
+                  <span>護盾 x{shieldTurns}</span>
+                </span>
+              )}
+            </div>
             <div className="pixel-bar hp-bar-track">
               <div
                 className="pixel-bar-trail"
@@ -1202,7 +1504,7 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
 
             <button
               type="button"
-              disabled={petCooldown > 0 || isAnimating}
+              disabled={petCooldown > 0 || isAnimating || question?.type === 'ultimate_scramble'}
               className="pixel-btn pixel-btn-sm pixel-btn-gold"
               onClick={handlePetHelper}
             >
@@ -1214,7 +1516,7 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
               <button
                 type="button"
                 disabled={isAnimating}
-                className="pixel-btn pixel-btn-sm pixel-btn-rainbow"
+                className={`pixel-btn pixel-btn-sm pixel-btn-rainbow ${activeSkill === 'ultimate' ? 'is-active' : ''}`}
                 onClick={handleUltimate}
               >
                 <PixelIcon name="rainbow" size={20} />
@@ -1285,6 +1587,41 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
                     >
                       <PixelIcon name="turtle" size={18} />
                       <span>慢速</span>
+                    </button>
+                  </div>
+                )}
+                {question.type === 'ultimate_scramble' && (
+                  <div className="audio-replay-row">
+                    <button
+                      type="button"
+                      className="pixel-btn pixel-btn-sm pixel-btn-secondary"
+                      onClick={() => {
+                        unlockAudio();
+                        speakEnglish(question.targetWords.slice(0, 2).join(' '), { slow: true });
+                      }}
+                    >
+                      <PixelIcon name="speaker" size={18} />
+                      <span>聽開頭提示</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="pixel-btn pixel-btn-sm pixel-btn-ghost"
+                      onClick={() => {
+                        playSfx('tap');
+                        setUltBlocks([]);
+                      }}
+                    >
+                      <span>清空重排</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="pixel-btn pixel-btn-sm"
+                      onClick={() => {
+                        playSfx('tap');
+                        loadQuestion(activeSkillRef.current || 'listen');
+                      }}
+                    >
+                      <span>返回一般招式</span>
                     </button>
                   </div>
                 )}
@@ -1381,6 +1718,53 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
                           onClick={() => handleChoiceOption(choice)}
                         >
                           {choice}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {question.type === 'ultimate_scramble' && (
+                <div className="ultimate-scramble-arena">
+                  <div className="ultimate-zh-banner pixel-subpanel">
+                    <PixelIcon name="rainbow" size={24} />
+                    <div>
+                      <span className="ult-badge-label">請用英文單字塊拼出這句話（一次拼對觸發 2.8倍 超級傷害 + 回血！）：</span>
+                      <strong className="ult-zh-target">「{question.zh}」</strong>
+                    </div>
+                  </div>
+
+                  <div className="ult-sentence-tray">
+                    {question.targetWords.map((_, idx) => {
+                      const placed = ultBlocks[idx];
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          disabled={!placed || isAnimating}
+                          onClick={() => placed && handleRemoveUltBlock(idx)}
+                          className={`ult-word-slot ${placed ? 'is-filled' : ''}`}
+                        >
+                          {placed ? placed.word : `第 ${idx + 1} 字`}
+                        </button>
+                      );
+                    })}
+                    <span className="ult-punct-mark">{question.punct}</span>
+                  </div>
+
+                  <div className="ult-blocks-bank">
+                    {question.blocks.map((blk) => {
+                      const used = ultBlocks.some((b) => b.id === blk.id);
+                      return (
+                        <button
+                          key={blk.id}
+                          type="button"
+                          disabled={used || isAnimating}
+                          className={`pixel-btn pixel-btn-md ult-word-block ${used ? 'is-used' : 'pixel-btn-gold'}`}
+                          onClick={() => handlePickUltBlock(blk)}
+                        >
+                          {blk.word}
                         </button>
                       );
                     })}

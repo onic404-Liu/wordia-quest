@@ -1,5 +1,9 @@
 import { WORDS, SENTENCES } from '../data/curriculum.js';
-import { EXTRA_LOW_SENTENCES, SAFE_CATEGORY_GROUPS } from '../data/curriculumExtra.js';
+import {
+  EXTRA_LOW_SENTENCES,
+  SAFE_CATEGORY_GROUPS,
+  ULTIMATE_SCRAMBLE_SENTENCES,
+} from '../data/curriculumExtra.js';
 
 const ALL_SENTENCES = [...SENTENCES, ...EXTRA_LOW_SENTENCES];
 
@@ -155,3 +159,33 @@ export function genCategoryQuestion(chapterId, difficulty, wrongWords = [], rece
     promptZh: `挑出屬於「${target.categoryZh}」的英文單字來補血！`,
   };
 }
+
+export function genUltimateScrambleQuestion(difficulty, recentIds = []) {
+  const gradeKey = difficulty === 'low' ? 'low' : 'high';
+  const pool = ULTIMATE_SCRAMBLE_SENTENCES.filter((s) => s.grade === gradeKey);
+  const freshPool = filterFresh(pool.length > 0 ? pool : ULTIMATE_SCRAMBLE_SENTENCES, recentIds);
+  const item = pickRandom(freshPool);
+
+  const answerBlocks = item.words.map((w, idx) => ({
+    id: `${item.id}-w-${idx}`,
+    word: w,
+    isDecoy: false,
+  }));
+  const decoyBlocks = (item.decoys || []).map((w, idx) => ({
+    id: `${item.id}-d-${idx}`,
+    word: w,
+    isDecoy: true,
+  }));
+
+  return {
+    type: 'ultimate_scramble',
+    id: item.id,
+    zh: item.zh,
+    targetWords: item.words,
+    punct: item.punct || '.',
+    fullSentence: `${item.words.join(' ')}${item.punct || '.'}`,
+    blocks: shuffle([...answerBlocks, ...decoyBlocks]),
+    promptZh: '【彩虹終結技詠唱試煉】依中文語意點擊英文單字塊，拼出完整句子發動大絕招！（注意有多餘干擾字喔）',
+  };
+}
+

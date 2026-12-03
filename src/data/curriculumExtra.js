@@ -232,3 +232,126 @@ export const SAFE_CATEGORY_GROUPS = {
   treasure: ['treasure'],
   feeling: ['feeling'],
 };
+
+/**
+ * 彩虹終結技專屬「單字塊組句詠唱試煉」題庫：
+ * 低年級 (4~5 個單字塊 + 1 個干擾詞)；中高年級 (6~8 個單字塊 + 2 個干擾詞)
+ */
+export const ULTIMATE_SCRAMBLE_SENTENCES = [
+  // Low Grade (1-2年級)
+  {
+    id: 'ult_l1',
+    grade: 'low',
+    zh: '我想吃一顆紅蘋果。',
+    words: ['I', 'want', 'a', 'red', 'apple'],
+    punct: '.',
+    decoys: ['blue'],
+  },
+  {
+    id: 'ult_l2',
+    grade: 'low',
+    zh: '我們一起在公園玩耍。',
+    words: ['We', 'play', 'in', 'the', 'park'],
+    punct: '.',
+    decoys: ['fish'],
+  },
+  {
+    id: 'ult_l3',
+    grade: 'low',
+    zh: '看那隻快樂的小狗！',
+    words: ['Look', 'at', 'the', 'happy', 'dog'],
+    punct: '!',
+    decoys: ['ten'],
+  },
+  {
+    id: 'ult_l4',
+    grade: 'low',
+    zh: '我可以跳得非常高！',
+    words: ['I', 'can', 'jump', 'very', 'high'],
+    punct: '!',
+    decoys: ['desk'],
+  },
+  {
+    id: 'ult_l5',
+    grade: 'low',
+    zh: '我們搭黃色公車去上學。',
+    words: ['We', 'take', 'the', 'yellow', 'bus'],
+    punct: '.',
+    decoys: ['cake'],
+  },
+  {
+    id: 'ult_l6',
+    grade: 'low',
+    zh: '藍色小鳥在樹上唱歌。',
+    words: ['The', 'blue', 'bird', 'can', 'sing'],
+    punct: '.',
+    decoys: ['milk'],
+  },
+
+  // High Grade (3-6年級 — 進階組句與干擾詞挑戰)
+  {
+    id: 'ult_h1',
+    grade: 'high',
+    zh: '我要去爬那座高山。',
+    words: ['I', 'am', 'going', 'to', 'climb', 'the', 'mountain'],
+    punct: '.',
+    decoys: ['swimming', 'under'],
+  },
+  {
+    id: 'ult_h2',
+    grade: 'high',
+    zh: '我每天早上都會喝溫牛奶。',
+    words: ['I', 'drink', 'warm', 'milk', 'every', 'morning'],
+    punct: '.',
+    decoys: ['sleeping', 'ten'],
+  },
+  {
+    id: 'ult_h3',
+    grade: 'high',
+    zh: '那隻藍色小鳥正在樹上唱歌。',
+    words: ['The', 'blue', 'bird', 'is', 'singing', 'in', 'the', 'tree'],
+    punct: '.',
+    decoys: ['desk', 'swim'],
+  },
+  {
+    id: 'ult_h4',
+    grade: 'high',
+    zh: '我們今天下午一起去讀英文書吧！',
+    words: ['Let', 'us', 'read', 'English', 'books', 'this', 'afternoon'],
+    punct: '!',
+    decoys: ['jumping', 'grape'],
+  },
+  {
+    id: 'ult_h5',
+    grade: 'high',
+    zh: '勇敢的小英雄用單字保護王國。',
+    words: ['The', 'brave', 'hero', 'protects', 'the', 'kingdom', 'with', 'words'],
+    punct: '.',
+    decoys: ['quietly', 'banana'],
+  },
+  {
+    id: 'ult_h6',
+    grade: 'high',
+    zh: '下雨天的時候我喜歡在家看故事書。',
+    words: ['I', 'like', 'reading', 'storybooks', 'on', 'rainy', 'days'],
+    punct: '.',
+    decoys: ['climb', 'sunny'],
+  },
+  {
+    id: 'ult_h7',
+    grade: 'high',
+    zh: '我的爸爸週末會帶我們去森林露營。',
+    words: ['My', 'dad', 'takes', 'us', 'camping', 'in', 'the', 'forest'],
+    punct: '.',
+    decoys: ['eraser', 'flying'],
+  },
+  {
+    id: 'ult_h8',
+    grade: 'high',
+    zh: '請在過馬路之前先看左邊和右邊。',
+    words: ['Please', 'look', 'left', 'and', 'right', 'before', 'crossing'],
+    punct: '.',
+    decoys: ['sleeping', 'peach'],
+  },
+];
+

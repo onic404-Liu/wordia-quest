@@ -73,14 +73,20 @@ export default function AdventureScreen({
   const [npcDialog, setNpcDialog] = useState(null);
   const [restBanner, setRestBanner] = useState(null);
   const [chestQuiz, setChestQuiz] = useState(null);
+  const [chestDisabledIds, setChestDisabledIds] = useState([]);
   const [chestFeedback, setChestFeedback] = useState('');
   const [nearPrompt, setNearPrompt] = useState(null);
   const [cutscene, setCutscene] = useState(null); // { title, pages, seenId? }
+  const [portalWarp, setPortalWarp] = useState(null); // { phase: 'in' | 'out', targetName: string }
 
   const chapter = useMemo(
     () => CHAPTERS.find((c) => c.id === save.currentChapter) || CHAPTERS[0],
     [save.currentChapter]
   );
+  const nextChapter = useMemo(() => {
+    const idx = CHAPTERS.findIndex((c) => c.id === chapter.id);
+    return idx >= 0 && idx + 1 < CHAPTERS.length ? CHAPTERS[idx + 1] : null;
+  }, [chapter.id]);
   const bossDefeated = save.defeatedNodes.includes(chapter.boss.id);
   const weatherRef = useRef(createChapterWeather(chapter.id, LANE_WIDTH));
 
@@ -100,7 +106,7 @@ export default function AdventureScreen({
   const chapterPositionsRef = useRef(save.chapterPositions || {});
   chapterPositionsRef.current = save.chapterPositions || {};
   const blockedRef = useRef(false);
-  blockedRef.current = Boolean(modal || interiorType || chestQuiz || npcDialog || cutscene);
+  blockedRef.current = Boolean(modal || interiorType || chestQuiz || npcDialog || cutscene || portalWarp);
 
   useEffect(() => {
     setPreviewEquipped(save.equipped);
@@ -145,17 +151,10 @@ export default function AdventureScreen({
     setInteriorType(null);
 
     const seen = saveRef.current.seenStories || [];
-    const chapStory = CHAPTER_STORIES[chapter.id];
     if (!seen.includes('prologue')) {
       setCutscene({ title: '序章：失聲的 Wordia 王國', pages: PROLOGUE_SCRIPT, seenId: 'prologue' });
-    } else if (chapStory?.intro && !seen.includes(`intro_${chapter.id}`)) {
-      setCutscene({
-        title: `Ch.${chapter.order} ${chapter.name}`,
-        pages: chapStory.intro,
-        seenId: `intro_${chapter.id}`,
-      });
     }
-  }, [chapter.id, chapter.name, chapter.order]);
+  }, [chapter.id]);
 
   const persistCurrentPosition = useCallback(() => {
     const curX = Math.round(heroXRef.current);
@@ -164,8 +163,62 @@ export default function AdventureScreen({
     }));
   }, [chapter.id, onUpdateSave]);
 
+  const launchPortalWarp = useCallback(
+    (targetChap) => {
+      if (!targetChap || portalWarp) return;
+      playSfx('evolve');
+      speakChinese(`啟動星光傳送門！前往${targetChap.name}！`, { slow: saveRef.current.speechSlow });
+      if (saveRef.current.reduceMotion) {
+        onUpdateSave((prev) => ({
+          currentChapter: targetChap.id,
+          unlockedChapters: prev.unlockedChapters.includes(targetChap.id)
+            ? prev.unlockedChapters
+            : [...prev.unlockedChapters, targetChap.id],
+          chapterPositions: { ...(prev.chapterPositions || {}), [targetChap.id]: 220 },
+        }));
+        return;
+      }
+      setPortalWarp({ phase: 'in', targetName: `Ch.${targetChap.order} ${targetChap.name}` });
+      setTimeout(() => {
+        onUpdateSave((prev) => ({
+          currentChapter: targetChap.id,
+          unlockedChapters: prev.unlockedChapters.includes(targetChap.id)
+            ? prev.unlockedChapters
+            : [...prev.unlockedChapters, targetChap.id],
+          chapterPositions: { ...(prev.chapterPositions || {}), [targetChap.id]: 220 },
+        }));
+        heroXRef.current = 220;
+        petXRef.current = 176;
+        setPortalWarp({ phase: 'out', targetName: `Ch.${targetChap.order} ${targetChap.name}` });
+        setTimeout(() => {
+          setPortalWarp(null);
+        }, 680);
+      }, 720);
+    },
+    [onUpdateSave, portalWarp]
+  );
+
   // Build interactive world nodes for current chapter
   const nodes = useMemo(() => {
+    const bossIsDown = save.defeatedNodes.includes(chapter.boss.id);
+    const endNode =
+      bossIsDown && nextChapter
+        ? {
+            kind: 'portal',
+            id: `${chapter.id}_portal`,
+            label: `前往 ${nextChapter.name}`,
+            x: chapter.boss.x + 34,
+            targetChapter: nextChapter,
+          }
+        : {
+            kind: 'boss',
+            id: chapter.boss.id,
+            label: chapter.boss.name,
+            x: chapter.boss.x,
+            enemy: chapter.boss,
+            defeated: bossIsDown,
+          };
+
     return [
       { kind: 'rest', id: `${chapter.id}_rest`, label: chapter.restBuilding.name, x: chapter.restBuilding.x },
       { kind: 'npc', id: chapter.npc.id, label: chapter.npc.name, x: chapter.npc.x },
@@ -185,16 +238,9 @@ export default function AdventureScreen({
         enemy: m,
         defeated: save.defeatedNodes.includes(m.id),
       })),
-      {
-        kind: 'boss',
-        id: chapter.boss.id,
-        label: chapter.boss.name,
-        x: chapter.boss.x,
-        enemy: chapter.boss,
-        defeated: save.defeatedNodes.includes(chapter.boss.id),
-      },
+      endNode,
     ];
-  }, [chapter, save.openedChests, save.defeatedNodes]);
+  }, [chapter, nextChapter, save.openedChests, save.defeatedNodes]);
 
   const nodesRef = useRef(nodes);
   nodesRef.current = nodes;
@@ -244,8 +290,11 @@ export default function AdventureScreen({
         chestSubmittingRef.current = false;
         const q = genListenQuestion(chapter.id, saveRef.current.difficulty, saveRef.current.wrongWords);
         speakEnglish(q.target.word, { slow: saveRef.current.speechSlow });
+        setChestDisabledIds([]);
         setChestFeedback('');
         setChestQuiz({ q, chest: chapter.chest });
+      } else if (node.kind === 'portal') {
+        launchPortalWarp(node.targetChapter);
       } else if (node.kind === 'monster' || node.kind === 'boss') {
         if (node.defeated) return;
         playSfx('hit');
@@ -253,7 +302,7 @@ export default function AdventureScreen({
         onStartBattle(node.enemy);
       }
     },
-    [chapter, onStartBattle, persistCurrentPosition]
+    [chapter, launchPortalWarp, onStartBattle, persistCurrentPosition]
   );
 
   const triggerNodeRef = useRef(triggerNodeInteraction);
@@ -439,13 +488,12 @@ export default function AdventureScreen({
           drawSceneNpc(ctx, manifest, nd.id, fr, sx, FOOT_Y_PX, 88);
         } else if (nd.kind === 'chest') {
           const fr = nd.opened
-            ? curSave.reduceMotion
-              ? 2
-              : 2 + (Math.floor(t * 3) % 2)
+            ? 2
             : curSave.reduceMotion
               ? 0
               : Math.floor(t * 2.5) % 2;
-          drawSoftShadow(ctx, sx, FOOT_Y_PX + 2, 30, 7, 0.56);
+          // Tuck shadow directly under isometric wooden base so chest sits firmly planted on the road!
+          drawSoftShadow(ctx, sx, FOOT_Y_PX - 7, 31, 8, 0.54);
           drawSceneProp(ctx, manifest, 'chest', fr, sx, FOOT_Y_PX + 2, 78, 78);
         } else if (nd.kind === 'monster') {
           if (!nd.defeated) {
@@ -453,6 +501,20 @@ export default function AdventureScreen({
             const fr = curSave.reduceMotion ? 0 : Math.floor(t * 4) % 4;
             drawSoftShadow(ctx, patrolX, FOOT_Y_PX, 32, 7, 0.58);
             drawSceneMonster(ctx, manifest, nd.enemy.spriteId, false, fr, patrolX, FOOT_Y_PX, 1, 86);
+          }
+        } else if (nd.kind === 'portal') {
+          const gateFr = curSave.reduceMotion ? 1 : Math.floor(t * 3.5) % 2;
+          drawSoftShadow(ctx, sx, ROAD_Y_PX + 14, 62, 9, 0.50);
+          drawSceneProp(ctx, manifest, 'boss_gate', gateFr, sx, ROAD_Y_PX + 14, 152, 160);
+          // Swirling portal sparkles around unlocked gate
+          if (!curSave.reduceMotion) {
+            for (let k = 0; k < 5; k += 1) {
+              const ang = t * 3.2 + (k * Math.PI * 2) / 5;
+              const gx = Math.round(sx + Math.cos(ang) * 34);
+              const gy = Math.round(ROAD_Y_PX - 56 + Math.sin(ang) * 42);
+              ctx.fillStyle = k % 2 === 0 ? '#fff6b8' : '#ffd24c';
+              ctx.fillRect(gx - 2, gy - 2, 5, 5);
+            }
           }
         } else if (nd.kind === 'boss') {
           const gateFr = curSave.reduceMotion ? 0 : Math.floor(t * 2) % 2;
@@ -598,6 +660,7 @@ export default function AdventureScreen({
       });
     } else {
       playSfx('wrong');
+      setChestDisabledIds((prev) => (prev.includes(opt.id) ? prev : [...prev, opt.id]));
       speakEnglish(chestQuiz.q.target.word, { slow: true });
       setChestFeedback(`再聽一次喔！提示：這個單字唸作「${chestQuiz.q.target.word}」（${chestQuiz.q.target.syllables}）`);
     }
@@ -908,7 +971,7 @@ export default function AdventureScreen({
               aria-label={`${chapter.name} 橫向冒險舞台`}
             />
 
-            {nearPrompt && !npcDialog && !chestQuiz && !cutscene && (
+            {nearPrompt && !npcDialog && !chestQuiz && !cutscene && !portalWarp && (
               <button
                 type="button"
                 className="floating-interact-pill pixel-btn pixel-btn-gold"
@@ -924,7 +987,9 @@ export default function AdventureScreen({
                           ? 'chest'
                           : nearPrompt.kind === 'npc'
                             ? 'book'
-                            : 'sword'
+                            : nearPrompt.kind === 'portal'
+                              ? 'sparkle'
+                              : 'sword'
                   }
                   size={18}
                 />
@@ -933,9 +998,26 @@ export default function AdventureScreen({
                   {nearPrompt.kind === 'npc' && `對話：${nearPrompt.label}`}
                   {nearPrompt.kind === 'shop' && `走進 ${nearPrompt.label}`}
                   {nearPrompt.kind === 'chest' && (nearPrompt.opened ? '已開啟的寶箱' : '打開單字寶箱')}
+                  {nearPrompt.kind === 'portal' && `進入傳送門：${nearPrompt.label}`}
                   {(nearPrompt.kind === 'monster' || nearPrompt.kind === 'boss') && `挑戰 ${nearPrompt.label}`}
                 </span>
               </button>
+            )}
+
+            {portalWarp && (
+              <div
+                className={`portal-warp-overlay ${portalWarp.phase === 'in' ? 'is-warping-in' : 'is-warping-out'}`}
+                role="status"
+                aria-live="polite"
+              >
+                <div className="portal-vortex-ring ring-outer" />
+                <div className="portal-vortex-ring ring-mid" />
+                <div className="portal-vortex-ring ring-core" />
+                <div className="portal-warp-label">
+                  <PixelIcon name="sparkle" size={24} />
+                  <span>正在穿越星光傳送門 → {portalWarp.targetName}</span>
+                </div>
+              </div>
             )}
           </div>
 
@@ -1103,17 +1185,21 @@ export default function AdventureScreen({
             </div>
 
             <div className="chest-options-grid">
-              {chestQuiz.q.options.map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  className="choice-card pixel-subpanel"
-                  onClick={() => handleChestAnswer(opt)}
-                >
-                  <PixelWordIcon wordId={opt.id} size={48} alt={opt.word} />
-                  <strong>{opt.zh}</strong>
-                </button>
-              ))}
+              {chestQuiz.q.options.map((opt) => {
+                const isOff = chestDisabledIds.includes(opt.id);
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    disabled={isOff}
+                    className={`choice-card pixel-subpanel ${isOff ? 'is-dimmed' : ''}`}
+                    onClick={() => handleChestAnswer(opt)}
+                  >
+                    <PixelWordIcon wordId={opt.id} size={48} alt={opt.word} />
+                    <strong>{opt.zh}</strong>
+                  </button>
+                );
+              })}
             </div>
             {chestFeedback && <p className="gentle-feedback" role="status">{chestFeedback}</p>}
           </div>

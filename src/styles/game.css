@@ -579,8 +579,15 @@
 
 .choice-card.is-dimmed,
 .pixel-btn.is-dimmed {
-  opacity: 0.35;
+  opacity: 0.36;
+  filter: grayscale(0.85);
+  background: #f0e8da !important;
+  border-color: #9e8e82 !important;
+  box-shadow: none !important;
+  color: #8b7b72 !important;
   text-decoration: line-through;
+  cursor: not-allowed;
+  pointer-events: none;
 }
 
 .spell-arena {
@@ -1982,5 +1989,296 @@ dialog.story-dialog::backdrop {
 @media (max-width: 680px) {
   .title-slot-pills {
     grid-template-columns: 1fr;
+  }
+}
+
+/* -------- PHASE 1 PLAYTEST POLISH: SHIELD AURA, ULTIMATE SCRAMBLE & PORTAL VORTEX -------- */
+.fighter-name-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.shield-aura-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 2px solid #2b1b24;
+  background: linear-gradient(180deg, #dff6ff 0%, #8ce0ff 100%);
+  color: #16324a;
+  font-size: 12px;
+  font-weight: 900;
+  box-shadow: 0 2px 0 #2b1b24;
+}
+
+.ultimate-scramble-arena {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ultimate-zh-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  background: linear-gradient(90deg, #fff5d1 0%, #ffe8f7 52%, #e6f7ff 100%);
+  border: 3px solid var(--ink);
+}
+
+.ult-badge-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink-soft);
+  margin-bottom: 2px;
+}
+
+.ult-zh-target {
+  display: block;
+  font-size: 20px;
+  font-weight: 900;
+  color: var(--ink);
+}
+
+.ult-sentence-tray {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px 12px;
+  min-height: 68px;
+  background: #fffdf8;
+  border: 3px solid var(--ink);
+  border-radius: 10px;
+  box-shadow: inset 0 2px 0 rgba(43, 27, 36, 0.08);
+}
+
+.ult-word-slot {
+  min-width: 72px;
+  height: 44px;
+  padding: 0 12px;
+  border: 3px dashed #7a6872;
+  border-radius: 8px;
+  background: #f8f2e6;
+  color: #8b7b72;
+  font-family: var(--font-ui);
+  font-size: 15px;
+  font-weight: 800;
+  cursor: default;
+  transition: transform 0.1s ease, background-color 0.15s ease;
+}
+
+.ult-word-slot.is-filled {
+  border-style: solid;
+  border-color: var(--ink);
+  background: linear-gradient(180deg, #e8f8ff 0%, #bfe8ff 100%);
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 900;
+  box-shadow: 0 3px 0 var(--ink);
+  cursor: pointer;
+}
+
+.ult-word-slot.is-filled:hover:not(:disabled) {
+  transform: translateY(-2px);
+  background: #fff2c6;
+}
+
+.ult-punct-mark {
+  font-size: 26px;
+  font-weight: 900;
+  color: var(--ink);
+  padding: 0 4px;
+}
+
+.ult-blocks-bank {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.ult-word-block {
+  font-size: 18px;
+  font-weight: 900;
+  padding: 8px 16px;
+}
+
+.ult-word-block.is-used {
+  opacity: 0.28;
+  filter: grayscale(0.85);
+  box-shadow: none !important;
+  cursor: default;
+  pointer-events: none;
+}
+
+/* Swirling Starlight Portal Transition Overlay */
+.portal-warp-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(255, 251, 224, 0.96) 0%,
+    rgba(138, 224, 255, 0.92) 26%,
+    rgba(120, 84, 216, 0.94) 62%,
+    rgba(34, 19, 48, 0.98) 100%
+  );
+  pointer-events: all;
+}
+
+.portal-vortex-ring {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.portal-vortex-ring.ring-outer {
+  width: 520px;
+  height: 520px;
+  border: 10px dashed rgba(255, 222, 115, 0.82);
+  box-shadow: 0 0 36px rgba(140, 224, 255, 0.65);
+  animation: portalSpinCW 1.35s linear infinite;
+}
+
+.portal-vortex-ring.ring-mid {
+  width: 340px;
+  height: 340px;
+  border: 8px dotted rgba(164, 244, 255, 0.92);
+  box-shadow: inset 0 0 28px rgba(255, 210, 76, 0.65);
+  animation: portalSpinCCW 0.95s linear infinite;
+}
+
+.portal-vortex-ring.ring-core {
+  width: 170px;
+  height: 170px;
+  background: conic-gradient(
+    from 0deg,
+    #fff8d6,
+    #7ee8ff,
+    #c59bff,
+    #ffd24c,
+    #8ef5c8,
+    #fff8d6
+  );
+  border: 5px solid #ffffff;
+  box-shadow: 0 0 42px #ffffff, 0 0 80px #7ee8ff;
+  animation: portalSpinCW 0.65s linear infinite;
+}
+
+.portal-warp-label {
+  position: relative;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 20px;
+  background: #fffdf6;
+  border: 4px solid var(--ink);
+  border-radius: 999px;
+  box-shadow: 0 6px 0 var(--ink);
+  color: var(--ink);
+  font-size: 18px;
+}
+
+.portal-warp-overlay.is-warping-in {
+  animation: portalWarpIn 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.portal-warp-overlay.is-warping-out {
+  animation: portalWarpOut 0.68s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+@keyframes portalSpinCW {
+  from {
+    transform: rotate(0deg) scale(0.92);
+  }
+  50% {
+    transform: rotate(180deg) scale(1.06);
+  }
+  to {
+    transform: rotate(360deg) scale(0.92);
+  }
+}
+
+@keyframes portalSpinCCW {
+  from {
+    transform: rotate(360deg) scale(1.05);
+  }
+  50% {
+    transform: rotate(180deg) scale(0.9);
+  }
+  to {
+    transform: rotate(0deg) scale(1.05);
+  }
+}
+
+@keyframes portalWarpIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.18) rotate(-140deg);
+    clip-path: circle(8% at 50% 50%);
+  }
+  65% {
+    opacity: 1;
+    clip-path: circle(85% at 50% 50%);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+    clip-path: circle(130% at 50% 50%);
+  }
+}
+
+@keyframes portalWarpOut {
+  0% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+    clip-path: circle(130% at 50% 50%);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.28) rotate(140deg);
+    clip-path: circle(0% at 50% 50%);
+  }
+}
+
+@media (max-width: 600px) {
+  .ult-zh-target {
+    font-size: 17px;
+  }
+  .ult-word-slot {
+    min-width: 58px;
+    height: 38px;
+    padding: 0 8px;
+    font-size: 14px;
+  }
+  .ult-word-slot.is-filled,
+  .ult-word-block {
+    font-size: 15px;
+  }
+  .portal-vortex-ring.ring-outer {
+    width: 300px;
+    height: 300px;
+  }
+  .portal-vortex-ring.ring-mid {
+    width: 200px;
+    height: 200px;
+  }
+  .portal-vortex-ring.ring-core {
+    width: 104px;
+    height: 104px;
+  }
+  .portal-warp-label {
+    font-size: 14px;
+    padding: 7px 14px;
   }
 }
