@@ -24,6 +24,33 @@
 - [ ] **單字複習小遊戲** (`src/components/MinigameModal.jsx`)：記憶翻牌與接水果小遊戲體驗
 - [ ] **成就與特殊獎勵** (`src/components/AchievementModal.jsx`)：成就解鎖通知與限定外觀穿戴
 
+#### A2 巡檢結果與更新計畫（2026-12-03，Claude 自動化巡檢）
+
+巡檢方式：`vite build` 後用瀏覽器自動操作四個系統並截圖、讀回存檔比對。無 console error；資料完整性正常（100 字、每章 20 字、無重複或缺欄位、成就獎勵裝備皆存在）。
+
+**批次 1：純修正（不改玩法，可直接做）**
+- [ ] **A2-1 補齊缺漏的 CSS**（`src/styles/game.css`）：23 個 class 從未定義樣式，造成版面跑掉。
+  - 小遊戲：`minigame-lobby`、`minigame-source-box`、`minigame-mode-cards`、`minigame-mode-card`、`minigame-mode-head`、`minigame-play-wrap`、`minigame-play-top`、`minigame-summary-card`、`flip-card-front`、`flip-card-back`、`catch-static-row`、`catch-hero-catcher`
+  - 獎盃櫃：`achievement-card-head`、`achievement-meta`、`achievement-title-row`、`achievement-desc`、`achievement-lock-pin`、`achievement-progress-block`、`achievement-progress-label`、`achievement-reward-row`、`achievement-rewards`
+  - 其他：`pet-progress-wrap`、`word-card-titles`
+  - 驗收：小遊戲選單卡片有內距、翻牌進度列有間隔、結算畫面置中、未解鎖獎盃的鎖頭疊在圖示角落。
+- [ ] **A2-2 精靈滿階停止餵食**（`src/components/PetModal.jsx`）：80 XP（第 3 階）後餵食仍扣果實，顯示「110 / 80」。滿階時停用餵食按鈕並顯示「已達最終形態」，進度條固定 100%。
+- [ ] **A2-3 親密度顯示**（`src/components/PetModal.jsx`）：親密度 0 時畫面誤顯示 1（`|| 1` 改為 `?? 0`）。
+
+**批次 2：學習設計，待使用者決定**
+- [ ] **A2-4 小遊戲「訂正成功」的判定**（`src/components/MinigameModal.jsx` `commitMinigameRewards`）：目前不論中途答錯幾次，完成即移出錯題本、熟練度 +1、累計錯題克星。
+  - 建議：只有「第一次就答對」的字才算訂正並加熟練度；中途答錯的字留在錯題本。
+- [ ] **A2-5 小遊戲補字是否計入圖鑑**：錯題不足時會從已解鎖章節補字（如 `red`、`five`），玩完直接進圖鑑。
+  - 建議：補字只用來湊題數，不加入 `collectedWords`。
+- [ ] **A2-6 圖鑑「已精熟單字」名稱**（`src/components/WordBookModal.jsx`）：實際統計的是已收集數。
+  - 建議：改名為「已收集單字」，另加「精熟（3 星）」數量。
+
+**批次 3：低優先**
+- [ ] **A2-7 摸頭打氣無限加親密度**：親密度目前無實際用途，等 B4 決定親密度用途時一併處理。
+- [ ] **A2-8 戰鬥中精靈支援技手感**：需進入戰鬥，併入 A1 實機試玩檢查。
+
+**執行順序**：批次 1 → 使用者決定批次 2 → 實作批次 2 → A1 試玩時一起驗收 → 全部通過後勾選 A2 四項。
+
 ### A3. 管理員模式（Admin Panel，已決議範圍）
 - 入口：連點標題 Logo 5 次，或網址 `?admin=1`
 - 性質：第一版唯讀檢視 + 測試作弊工具（不可改資料）
