@@ -145,3 +145,9 @@
 - 存檔：`localStorage`（`wordia_quest_accounts_v2`、`wordia_quest_slot_<id>_v2`，舊版 `wordia_quest_save_v1` 會自動遷移）。世界邏輯座標維持 `0..1800 × 0..480`，畫布升級不影響存檔。
 - 2026-12-02 驗證：`npm ci && npx vite build` 通過（52 modules，JS 444KB / gzip 143KB）。
 - 下一步：Phase 1 實機驗收 → 準備 Phase 2 四張章節背景原圖（生圖前先確認模型與張數）。
+
+### 6. 2026-12-03 第 1 章試玩修正輪（commit 2f50c7d，tag v0.1-chapter1）
+- 追蹤主文件已改為 [GAME_DESIGN_PLAN.md](GAME_DESIGN_PLAN.md)（Stage A～D 勾選表），本檔保留素材與交接資訊。
+- 素材變更（`scripts/fix_phase1_feedback.py` 產生）：勇者 8 幀交叉步行走圖集（24 檔）、開啟後為空的 `chest.png`、無鏡子的 `wardrobe_room.png`、`lord_mute` Hi-Bit 版、orchard 無縫道路背景。
+- 程式變更：揮劍半月波、拼字火球、句型護盾（減傷 60%／3 次／補 8 HP，不造成傷害）、大絕招單字塊造句、答錯選項鎖定、Boss 英文延遲唸出、傳送門旋轉過場、移除試衣鏡並放大勇者、移除精靈串場對話。
+- 待辦：A1 實機驗收、A2 周邊系統巡檢、A3 管理員面板（已決議，尚未實作）。語音引擎於 B2 決定。
