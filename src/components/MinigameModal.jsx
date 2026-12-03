@@ -138,6 +138,9 @@ export default function MinigameModal({ open, onClose, save, onUpdateSave }) {
   const [flipMistakes, setFlipMistakes] = useState(0);
   const [flipFeedback, setFlipFeedback] = useState('');
   const flipLockRef = useRef(false);
+  const flipSeenUidsRef = useRef(new Set());
+  const flipMissedIdsRef = useRef(new Set());
+  const flipFirstKnewPartnerRef = useRef(false);
 
   // Sound Catch state
   const [catchRounds, setCatchRounds] = useState([]);
@@ -147,6 +150,7 @@ export default function MinigameModal({ open, onClose, save, onUpdateSave }) {
   const [firstTryHits, setFirstTryHits] = useState(0);
   const [catchFeedback, setCatchFeedback] = useState(null);
   const [solvedCatchIds, setSolvedCatchIds] = useState([]);
+  const [firstTryCatchIds, setFirstTryCatchIds] = useState([]);
   const [heroX, setHeroX] = useState(50);
   const [fruitPositions, setFruitPositions] = useState([]);
   const fruitPositionsRef = useRef([]);
@@ -183,7 +187,7 @@ export default function MinigameModal({ open, onClose, save, onUpdateSave }) {
   }, [open, clearAllTimers]);
 
   const commitMinigameRewards = useCallback(
-    ({ solvedIds, baseGold, baseBerries, petXp = 0, label, detail }) => {
+    ({ reviewedIds, firstTryIds, baseGold, baseBerries, petXp = 0, label, detail }) => {
       onUpdateSave((prev) => {
         const prevToday = prev.dailyMinigame?.date === todayKey ? prev.dailyMinigame.count : 0;
         const withinCap = prevToday < DAILY_HIGH_REWARD_LIMIT;
@@ -191,18 +195,21 @@ export default function MinigameModal({ open, onClose, save, onUpdateSave }) {
         const earnedBerries = withinCap ? baseBerries : 0;
 
         const nextMastery = { ...(prev.wordMastery || {}) };
-        const nextCollected = [...(prev.collectedWords || [])];
+        const prevCollected = prev.collectedWords || [];
         const prevWrong = prev.wrongWords || [];
-        let fixedCount = 0;
+        // Filler words (picked only to reach the round size) are practice only:
+        // they never enter the word book or gain mastery.
+        const isKnown = (id) => prevCollected.includes(id) || prevWrong.includes(id);
+        const fixedIds = firstTryIds.filter(isKnown);
+        const fixedSet = new Set(fixedIds);
 
-        for (const id of solvedIds) {
-          nextMastery[id] = (nextMastery[id] || 0) + 1;
-          if (!nextCollected.includes(id)) nextCollected.push(id);
-          if (prevWrong.includes(id)) fixedCount += 1;
-        }
-
-        const solvedSet = new Set(solvedIds);
-        const nextWrong = prevWrong.filter((id) => !solvedSet.has(id));
+        for (const id of fixedIds) nextMastery[id] = (nextMastery[id] || 0) + 1;
+        const nextCollected = [
+          ...prevCollected,
+          ...fixedIds.filter((id) => !prevCollected.includes(id)),
+        ];
+        const fixedCount = fixedIds.filter((id) => prevWrong.includes(id)).length;
+        const nextWrong = prevWrong.filter((id) => !fixedSet.has(id));
 
         const nextPets = { ...(prev.pets || {}) };
         const activeId = prev.activePetId || 'pip';
@@ -250,7 +257,8 @@ export default function MinigameModal({ open, onClose, save, onUpdateSave }) {
         earnedGold,
         earnedBerries,
         earnedPetXp,
-        reviewedCount: solvedIds.length,
+        reviewedCount: reviewedIds.length,
+        firstTryCount: firstTryIds.length,
         withinCap,
       });
       setPhase('summary');
@@ -268,6 +276,8 @@ export default function MinigameModal({ open, onClose, save, onUpdateSave }) {
     setFlippedUids([]);
     setMatchedWordIds([]);
     setFlipMistakes(0);
+    flipSeenUidsRef.current = new Set();
+    flipMissedIdsRef.current = new Set();
     setFlipFeedback('點擊卡片翻開並聽英文發音，找出配對的一組！');
     flipLockRef.current = false;
     setGameMode('flip');
@@ -286,6 +296,7 @@ export default function MinigameModal({ open, onClose, save, onUpdateSave }) {
     setFirstTryHits(0);
     setCatchFeedback(null);
     setSolvedCatchIds([]);
+    setFirstTryCatchIds([]);
     heroXRef.current = 50;
     setHeroX(50);
     catchLockedRef.current = false;
@@ -307,7 +318,15 @@ export default function MinigameModal({ open, onClose, save, onUpdateSave }) {
     const nextFlipped = [...flippedUids, card.uid];
     setFlippedUids(nextFlipped);
 
-    if (nextFlipped.length < 2) return;
+    if (nextFlipped.length < 2) {
+      // Partner already seen: the player knows where the match is, so a
+      // mismatch on this turn means the word was not remembered.
+      const partnerUid = flipDeck.find((c) => c.wordId === card.wordId && c.uid !== card.uid)?.uid;
+      flipFirstKnewPartnerRef.current = flipSeenUidsRef.current.has(partnerUid);
+      flipSeenUidsRef.current.add(card.uid);
+      return;
+    }
+    flipSeenUidsRef.current.add(card.uid);
 
     const firstCard = flipDeck.find((c) => c.uid === nextFlipped[0]);
     const secondCard = card;
@@ -322,9 +341,11 @@ export default function MinigameModal({ open, onClose, save, onUpdateSave }) {
 
       if (nextMatched.length >= flipDeck.length / 2) {
         const baseGold = (isLow ? 15 : 22) + (flipMistakes <= 2 ? 5 : 0);
+        const firstTryIds = nextMatched.filter((id) => !flipMissedIdsRef.current.has(id));
         scheduleTimer(() => {
           commitMinigameRewards({
-            solvedIds: nextMatched,
+            reviewedIds: nextMatched,
+            firstTryIds,
             baseGold,
             baseBerries: 1,
             petXp: 0,
@@ -335,6 +356,7 @@ export default function MinigameModal({ open, onClose, save, onUpdateSave }) {
       }
     } else {
       flipLockRef.current = true;
+      if (flipFirstKnewPartnerRef.current) flipMissedIdsRef.current.add(firstCard.wordId);
       setFlipMistakes((m) => m + 1);
       setFlipFeedback('差一點點！記住剛才的圖案與發音再試一次！');
       scheduleTimer(() => {
@@ -361,7 +383,11 @@ export default function MinigameModal({ open, onClose, save, onUpdateSave }) {
           ? solvedCatchIds
           : [...solvedCatchIds, pickedWord.id];
         const nextFirstTry = firstTryHits + (roundHadMiss ? 0 : 1);
+        const nextFirstTryIds = roundHadMiss
+          ? firstTryCatchIds
+          : [...firstTryCatchIds, pickedWord.id];
         setSolvedCatchIds(nextSolved);
+        setFirstTryCatchIds(nextFirstTryIds);
         setFirstTryHits(nextFirstTry);
         setCatchFeedback({
           ok: true,
@@ -374,7 +400,8 @@ export default function MinigameModal({ open, onClose, save, onUpdateSave }) {
             const earnedGold = nextFirstTry * 4;
             const bonusBerry = nextFirstTry >= 5 ? 2 : 1;
             commitMinigameRewards({
-              solvedIds: nextSolved,
+              reviewedIds: nextSolved,
+              firstTryIds: nextFirstTryIds,
               baseGold: Math.max(8, earnedGold),
               baseBerries: bonusBerry,
               petXp: 5,
@@ -410,6 +437,7 @@ export default function MinigameModal({ open, onClose, save, onUpdateSave }) {
       commitMinigameRewards,
       currentRound,
       eliminatedIds,
+      firstTryCatchIds,
       firstTryHits,
       gameMode,
       phase,
@@ -644,7 +672,7 @@ export default function MinigameModal({ open, onClose, save, onUpdateSave }) {
             <span>{flipFeedback}</span>
           </div>
 
-          <div className={`minigame-grid ${isLow ? 'grid-low' : 'grid-high'}`}>
+          <div className={`minigame-grid ${isLow ? 'is-low-grade' : ''}`}>
             {flipDeck.map((card) => {
               const isMatched = matchedWordIds.includes(card.wordId);
               const isFlipped = isMatched || flippedUids.includes(card.uid);
@@ -852,7 +880,13 @@ export default function MinigameModal({ open, onClose, save, onUpdateSave }) {
             <span className="status-tag status-owned">
               <PixelIcon name="check" size={16} /> 已複習 {summaryInfo.reviewedCount} 個單字
             </span>
+            <span className="status-tag status-owned">
+              <PixelIcon name="star" size={16} /> 一次答對 {summaryInfo.firstTryCount} 個
+            </span>
           </div>
+          {summaryInfo.firstTryCount < summaryInfo.reviewedCount && (
+            <p className="hint-note">中途答錯的單字會留在錯題本，下次再來挑戰！</p>
+          )}
           {!summaryInfo.withinCap && (
             <p className="hint-note">
               今日已領滿 5 次高額果實獎勵，仍可繼續無限免費練習並消除錯題喔！

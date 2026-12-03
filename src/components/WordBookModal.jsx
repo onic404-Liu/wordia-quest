@@ -15,11 +15,16 @@ export default function WordBookModal({ open, onClose, save, onOpenMinigame }) {
     return true;
   });
 
+  const masteredCount = WORDS.filter((w) => (save.wordMastery?.[w.id] || 0) >= 3).length;
+
   return (
     <StoryDialog open={open} onClose={onClose} title="勇者單字圖鑑與錯題本" iconName="book" maxWidth="960px">
       <div className="wordbook-summary">
         <span>
-          <PixelIcon name="check" size={18} /> 已精熟單字：{save.collectedWords.length} / {WORDS.length}
+          <PixelIcon name="check" size={18} /> 已收集單字：{save.collectedWords.length} / {WORDS.length}
+        </span>
+        <span>
+          <PixelIcon name="star" size={18} /> 精熟（3 星）：{masteredCount}
         </span>
         <span>
           <PixelIcon name="hint" size={18} /> 待複習錯題：{save.wrongWords.length}

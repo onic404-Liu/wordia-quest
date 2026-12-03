@@ -1468,6 +1468,235 @@ dialog.story-dialog::backdrop {
   padding-top: 8px;
 }
 
+/* -------- A2 FIX: MINIGAME LOBBY / PLAY / SUMMARY -------- */
+.minigame-lobby,
+.minigame-play-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.minigame-source-box {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.minigame-source-box .hint-note {
+  margin: 0;
+}
+
+.minigame-mode-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.minigame-mode-card {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.minigame-mode-card p {
+  margin: 0;
+}
+
+.minigame-mode-card > .pixel-btn {
+  align-self: flex-start;
+  margin-top: auto;
+}
+
+.minigame-mode-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.minigame-mode-head h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.minigame-mode-head .item-en {
+  margin: 2px 0 0;
+}
+
+.minigame-play-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  font-weight: 700;
+}
+
+.minigame-play-top > .pixel-btn,
+.minigame-play-top > .pixel-tabs {
+  margin-left: auto;
+}
+
+.flip-card-back,
+.flip-card-front {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.flip-card-back {
+  flex-direction: row;
+}
+
+.minigame-summary-card {
+  padding: 20px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.minigame-summary-card h2,
+.minigame-summary-card p {
+  margin: 0;
+}
+
+.minigame-summary-card .achievement-rewards,
+.minigame-summary-card .pixel-tabs {
+  justify-content: center;
+}
+
+/* Sound Catch: falling fruits + hero catcher */
+.catch-arena {
+  min-height: 300px;
+}
+
+.catch-fruit-floating {
+  position: absolute;
+  transform: translateX(-50%);
+  min-width: 96px;
+  z-index: 2;
+}
+
+.catch-fruit-btn.is-eliminated,
+.catch-fruit-btn:disabled {
+  opacity: 0.4;
+  filter: grayscale(1);
+  cursor: not-allowed;
+}
+
+.catch-hero-catcher {
+  position: absolute;
+  bottom: 4%;
+  transform: translateX(-50%);
+  z-index: 1;
+  pointer-events: none;
+}
+
+.catch-arena.is-static {
+  justify-content: center;
+}
+
+.catch-static-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+}
+
+/* -------- A2 FIX: ACHIEVEMENT CARD -------- */
+.achievement-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.achievement-icon-box {
+  position: relative;
+}
+
+.achievement-lock-pin {
+  position: absolute;
+  right: -8px;
+  bottom: -8px;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+}
+
+.achievement-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.achievement-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.achievement-title-row h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.achievement-desc {
+  margin: 0;
+  font-size: 13px;
+}
+
+.achievement-progress-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.achievement-progress-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.achievement-reward-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.achievement-rewards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.achievement-card.is-claimed {
+  background: #f3f0e6;
+}
+
+/* -------- A2 FIX: PET & WORDBOOK -------- */
+.pet-progress-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.word-card-titles {
+  min-width: 0;
+  flex: 1;
+}
+
 /* -------- 2.0 ACCOUNT SWITCHER & SLOTS -------- */
 .account-slots-grid {
   display: grid;
