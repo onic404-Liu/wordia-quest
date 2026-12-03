@@ -26,15 +26,17 @@ export function PetPanel({
   const selectedPet = PETS.find((p) => p.id === selectedId) || PETS[0];
   const petData = save.pets?.[selectedPet.id] || { unlocked: false, xp: 0, affection: 0 };
   const stage = getPetStage(petData.xp || 0);
-  const nextGoal = stage === 1 ? 30 : stage === 2 ? 80 : 80;
+  const MAX_XP = 80;
+  const isMaxStage = (petData.xp || 0) >= MAX_XP;
+  const nextGoal = stage === 1 ? 30 : MAX_XP;
 
   const handleFeed = () => {
-    if (!petData.unlocked || save.berries <= 0) {
+    if (!petData.unlocked || isMaxStage || save.berries <= 0) {
       playSfx('wrong');
       return;
     }
     const prevStage = getPetStage(petData.xp || 0);
-    const nextXp = (petData.xp || 0) + 15;
+    const nextXp = Math.min(MAX_XP, (petData.xp || 0) + 15);
     const nextStage = getPetStage(nextXp);
     const evolved = nextStage > prevStage;
     setJustEvolved(evolved);
@@ -185,14 +187,18 @@ export function PetPanel({
             <>
               <div className="pet-progress-wrap">
                 <div className="pet-progress-label">
-                  <span>成長經驗值 XP：{petData.xp || 0} / {nextGoal}</span>
-                  <span>親密度：{petData.affection || 1}</span>
+                  <span>
+                    {isMaxStage ? '已達最終形態' : `成長經驗值 XP：${petData.xp || 0} / ${nextGoal}`}
+                  </span>
+                  <span>親密度：{petData.affection ?? 0}</span>
                 </div>
                 <div className="pixel-bar">
                   <div
                     className="pixel-bar-fill bar-xp"
                     style={{
-                      width: `${Math.min(100, Math.round(((petData.xp || 0) / nextGoal) * 100))}%`,
+                      width: isMaxStage
+                        ? '100%'
+                        : `${Math.min(100, Math.round(((petData.xp || 0) / nextGoal) * 100))}%`,
                     }}
                   />
                 </div>
@@ -202,11 +208,11 @@ export function PetPanel({
                 <button
                   type="button"
                   className="pixel-btn pixel-btn-primary"
-                  disabled={save.berries <= 0}
+                  disabled={isMaxStage || save.berries <= 0}
                   onClick={handleFeed}
                 >
                   <PixelIcon name="berry" size={20} />
-                  <span>餵食果實 (+15 XP)</span>
+                  <span>{isMaxStage ? '已達最終形態' : '餵食果實 (+15 XP)'}</span>
                 </button>
                 <button
                   type="button"
