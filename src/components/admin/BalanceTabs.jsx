@@ -18,6 +18,7 @@ import {
   ultimateDamage,
   xpForNextLevel,
 } from '../../data/balance.js';
+import { chapterGold } from '../../data/economy.js';
 
 const NO_GEAR = { maxHp: 0, atk: 0, goldBonus: 0 };
 
@@ -153,13 +154,13 @@ function simulateEconomy() {
       damageTaken: enemyHitDamage(m.atk, false),
       wrongToLose: Math.ceil(hero.maxHp / enemyHitDamage(m.atk, false)),
     }));
-    const chapterGold = enemies.reduce((sum, m) => sum + m.gold, 0) + (chapter.chest?.gold || 0);
+    const chapterGoldTotal = chapterGold(chapter);
     const chapterXp = enemies.reduce((sum, m) => sum + m.xp, 0);
     const entering = { level, gold };
-    gold += chapterGold;
+    gold += chapterGoldTotal;
     ({ level, xp } = applyXpGain(level, xp, chapterXp));
     const affordable = WARDROBE_ITEMS.filter((i) => i.price > 0 && i.price <= gold).length;
-    return { chapter, hero, enemies, chapterGold, chapterXp, entering, leaving: { level, gold }, affordable };
+    return { chapter, hero, enemies, chapterGold: chapterGoldTotal, chapterXp, entering, leaving: { level, gold }, affordable };
   });
 }
 
