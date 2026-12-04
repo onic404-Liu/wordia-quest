@@ -2,6 +2,20 @@
 // The game and the admin panel both read from here, so a number changed here
 // changes what players experience and what the admin panel reports.
 
+// Review rule: wrong words come back more often, and a word answered right
+// many times shows up less and less (but never disappears).
+export const REVIEW = {
+  wrongWordWeight: 3,
+  masteryDecay: 0.6,
+  minWeight: 0.2,
+};
+
+export function wordPickWeight(wordId, { wrongWords = [], mastery = {} } = {}) {
+  if (wrongWords.includes(wordId)) return REVIEW.wrongWordWeight;
+  const level = mastery[wordId] || 0;
+  return Math.max(REVIEW.minWeight, REVIEW.masteryDecay ** level);
+}
+
 export const HERO_START = { maxHp: 100, atk: 22 };
 
 export const LEVEL = {

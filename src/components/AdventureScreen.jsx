@@ -288,7 +288,10 @@ export default function AdventureScreen({
         }
         playSfx('tap');
         chestSubmittingRef.current = false;
-        const q = genListenQuestion(chapter.id, saveRef.current.difficulty, saveRef.current.wrongWords);
+        const q = genListenQuestion(chapter.id, saveRef.current.difficulty, {
+          wrongWords: saveRef.current.wrongWords,
+          mastery: saveRef.current.wordMastery,
+        });
         speakEnglish(q.target.word, { slow: saveRef.current.speechSlow });
         setChestDisabledIds([]);
         setChestFeedback('');

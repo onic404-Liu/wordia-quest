@@ -300,8 +300,8 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
   });
 
   const activeSkillRef = useRef('listen');
-  const wrongWordsRef = useRef(save.wrongWords);
-  wrongWordsRef.current = save.wrongWords;
+  const reviewRef = useRef(null);
+  reviewRef.current = { wrongWords: save.wrongWords, mastery: save.wordMastery };
   const recentIdsRef = useRef([]);
   const recentUltIdsRef = useRef([]);
   const initialSpokenRef = useRef(false);
@@ -737,12 +737,13 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
       spellBoostRef.current = false;
       let q;
       const recent = recentIdsRef.current;
+      const review = { ...reviewRef.current, recentIds: recent };
       if (skillType === 'listen') {
-        q = genListenQuestion(chapter.id, save.difficulty, wrongWordsRef.current, recent);
+        q = genListenQuestion(chapter.id, save.difficulty, review);
         recentIdsRef.current = [...recent, q.target.id].slice(-6);
         if (autoSpeak) speakEnglish(q.target.word, { slow: save.speechSlow });
       } else if (skillType === 'spell') {
-        q = genSpellQuestion(chapter.id, save.difficulty, wrongWordsRef.current, recent);
+        q = genSpellQuestion(chapter.id, save.difficulty, review);
         recentIdsRef.current = [...recent, q.target.id].slice(-6);
         const initSlots = q.letters.map((_, idx) =>
           idx === q.prefilledIndex ? { id: `pre-${idx}`, ch: q.letters[idx], locked: true } : null
@@ -750,10 +751,10 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
         setSpellSlots(initSlots);
         if (autoSpeak) speakEnglish(q.target.word, { slow: save.speechSlow });
       } else if (skillType === 'sentence') {
-        q = genSentenceQuestion(chapter.id, save.difficulty, wrongWordsRef.current, recent);
+        q = genSentenceQuestion(chapter.id, save.difficulty, review);
         recentIdsRef.current = [...recent, q.sentence.id].slice(-6);
       } else {
-        q = genCategoryQuestion(chapter.id, save.difficulty, wrongWordsRef.current, recent);
+        q = genCategoryQuestion(chapter.id, save.difficulty, review);
         recentIdsRef.current = [...recent, q.target.id].slice(-6);
       }
       setQuestion(q);
