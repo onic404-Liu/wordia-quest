@@ -1,30 +1,30 @@
 export const WARDROBE_ITEMS = [
   // Hair / Styles (4)
   { id: 'style_brown', slot: 'style', name: '栗子見習髮型', enName: 'Chestnut Bob', price: 0, starter: true, bonus: {}, desc: '清爽好整理的勇者見習生髮型' },
-  { id: 'style_pink', slot: 'style', name: '草莓雙馬尾', enName: 'Berry Twintails', price: 35, bonus: { maxHp: 10 }, desc: '綁上金色髮圈，生命值 +10' },
-  { id: 'style_navy', slot: 'style', name: '星空藍短髮', enName: 'Starry Navy Hair', price: 45, bonus: { atk: 2 }, desc: '散發學院智者氣息，攻擊 +2' },
-  { id: 'style_gold', slot: 'style', name: '太陽金呆毛', enName: 'Sunbeam Gold', price: 60, bonus: { maxHp: 12, atk: 2 }, desc: '閃閃發亮的勇者金髮，生命 +12 攻擊 +2' },
+  { id: 'style_pink', slot: 'style', name: '草莓雙馬尾', enName: 'Berry Twintails', price: 40, bonus: { maxHp: 10 }, desc: '綁上金色髮圈，生命值 +10' },
+  { id: 'style_navy', slot: 'style', name: '星空藍短髮', enName: 'Starry Navy Hair', price: 60, bonus: { atk: 2 }, desc: '散發學院智者氣息，攻擊 +2' },
+  { id: 'style_gold', slot: 'style', name: '太陽金呆毛', enName: 'Sunbeam Gold', price: 220, bonus: { maxHp: 12, atk: 2 }, desc: '閃閃發亮的勇者金髮，生命 +12 攻擊 +2' },
 
   // Hats (5)
   { id: 'hat_straw', slot: 'hat', name: '陽光草帽', enName: 'Sunny Straw Hat', price: 0, starter: true, bonus: {}, desc: '果園新手村的經典草帽' },
-  { id: 'hat_wizard', slot: 'hat', name: '星空魔法帽', enName: 'Wizard Star Hat', price: 50, bonus: { atk: 3 }, desc: '魔法學院特製，攻擊 +3' },
-  { id: 'hat_bunny', slot: 'hat', name: '軟萌兔耳帽', enName: 'Cozy Bunny Hood', price: 65, bonus: { maxHp: 20 }, desc: '暖呼呼的兔耳兜帽，生命 +20' },
-  { id: 'hat_crown', slot: 'hat', name: '黃金單字皇冠', enName: 'Wordia Crown', price: 110, bonus: { atk: 4, goldBonus: 5 }, desc: '每次勝利額外獲得 +5 金幣，攻擊 +4' },
-  { id: 'hat_dragon', slot: 'hat', name: '翡翠飛龍頭巾', enName: 'Dragon Hood', price: 140, bonus: { maxHp: 25, atk: 5 }, desc: '傳說級勇者頭飾，生命 +25 攻擊 +5' },
+  { id: 'hat_wizard', slot: 'hat', name: '星空魔法帽', enName: 'Wizard Star Hat', price: 80, bonus: { atk: 3 }, desc: '魔法學院特製，攻擊 +3' },
+  { id: 'hat_bunny', slot: 'hat', name: '軟萌兔耳帽', enName: 'Cozy Bunny Hood', price: 110, bonus: { maxHp: 20 }, desc: '暖呼呼的兔耳兜帽，生命 +20' },
+  { id: 'hat_crown', slot: 'hat', name: '黃金單字皇冠', enName: 'Wordia Crown', price: 250, bonus: { atk: 4, goldBonus: 5 }, desc: '每次勝利額外獲得 +5 金幣，攻擊 +4' },
+  { id: 'hat_dragon', slot: 'hat', name: '翡翠飛龍頭巾', enName: 'Dragon Hood', price: 400, bonus: { maxHp: 25, atk: 5 }, desc: '傳說級勇者頭飾，生命 +25 攻擊 +5' },
 
   // Outfits (5)
   { id: 'outfit_green', slot: 'outfit', name: '森林見習服', enName: 'Sprout Tunic', price: 0, starter: true, bonus: {}, desc: '輕便舒適的綠色披風與冒險服' },
-  { id: 'outfit_berry', slot: 'outfit', name: '莓果紅斗篷', enName: 'Berry Cape', price: 55, bonus: { maxHp: 15, atk: 2 }, desc: '活力滿滿的紅披風，生命 +15 攻擊 +2' },
-  { id: 'outfit_star', slot: 'outfit', name: '星藍學院袍', enName: 'Academy Robe', price: 80, bonus: { atk: 5 }, desc: '拼字老師讚賞的學院制服，攻擊 +5' },
-  { id: 'outfit_sun', slot: 'outfit', name: '金陽騎士甲', enName: 'Sunbeam Armor', price: 120, bonus: { maxHp: 30, atk: 4 }, desc: '時光小鎮打造的金色輕甲，生命 +30 攻擊 +4' },
-  { id: 'outfit_rainbow', slot: 'outfit', name: '彩虹聖光披風', enName: 'Rainbow Cloak', price: 170, bonus: { maxHp: 35, atk: 7, goldBonus: 8 }, desc: '最強終極禮服！生命 +35 攻擊 +7 金幣 +8' },
+  { id: 'outfit_berry', slot: 'outfit', name: '莓果紅斗篷', enName: 'Berry Cape', price: 90, bonus: { maxHp: 15, atk: 2 }, desc: '活力滿滿的紅披風，生命 +15 攻擊 +2' },
+  { id: 'outfit_star', slot: 'outfit', name: '星藍學院袍', enName: 'Academy Robe', price: 230, bonus: { atk: 5 }, desc: '拼字老師讚賞的學院制服，攻擊 +5' },
+  { id: 'outfit_sun', slot: 'outfit', name: '金陽騎士甲', enName: 'Sunbeam Armor', price: 320, bonus: { maxHp: 30, atk: 4 }, desc: '時光小鎮打造的金色輕甲，生命 +30 攻擊 +4' },
+  { id: 'outfit_rainbow', slot: 'outfit', name: '彩虹聖光披風', enName: 'Rainbow Cloak', price: 520, bonus: { maxHp: 35, atk: 7, goldBonus: 8 }, desc: '最強終極禮服！生命 +35 攻擊 +7 金幣 +8' },
 
   // Weapons (5)
   { id: 'weapon_pencil', slot: 'weapon', name: '大黃鉛筆劍', enName: 'Pencil Blade', price: 0, starter: true, bonus: {}, desc: '拼寫單字最有手感的鉛筆劍' },
-  { id: 'weapon_crayon', slot: 'weapon', name: '天空蠟筆杖', enName: 'Sky Crayon Wand', price: 45, bonus: { atk: 3 }, desc: '畫出藍色魔法軌跡，攻擊 +3' },
-  { id: 'weapon_apple', slot: 'weapon', name: '紅蘋果魔杖', enName: 'Apple Orb Staff', price: 75, bonus: { maxHp: 15, atk: 4 }, desc: '甜香果實魔杖，生命 +15 攻擊 +4' },
-  { id: 'weapon_quill', slot: 'weapon', name: '金羽魔法筆', enName: 'Golden Quill', price: 115, bonus: { atk: 7 }, desc: '連擊發音超準確！攻擊 +7' },
-  { id: 'weapon_saber', slot: 'weapon', name: '星光彩虹劍', enName: 'Starlight Saber', price: 165, bonus: { maxHp: 20, atk: 10 }, desc: '擊退沈默魔王的傳說光劍！生命 +20 攻擊 +10' },
+  { id: 'weapon_crayon', slot: 'weapon', name: '天空蠟筆杖', enName: 'Sky Crayon Wand', price: 70, bonus: { atk: 3 }, desc: '畫出藍色魔法軌跡，攻擊 +3' },
+  { id: 'weapon_apple', slot: 'weapon', name: '紅蘋果魔杖', enName: 'Apple Orb Staff', price: 240, bonus: { maxHp: 15, atk: 4 }, desc: '甜香果實魔杖，生命 +15 攻擊 +4' },
+  { id: 'weapon_quill', slot: 'weapon', name: '金羽魔法筆', enName: 'Golden Quill', price: 290, bonus: { atk: 7 }, desc: '連擊發音超準確！攻擊 +7' },
+  { id: 'weapon_saber', slot: 'weapon', name: '星光彩虹劍', enName: 'Starlight Saber', price: 480, bonus: { maxHp: 20, atk: 10 }, desc: '擊退沈默魔王的傳說光劍！生命 +20 攻擊 +10' },
 
   // Achievement-Exclusive Gear (4)
   { id: 'hat_ach_prism', slot: 'hat', name: '彩虹星徽帽', enName: 'Prism Star Cap', price: 0, exclusive: true, unlockByAchId: 'ach_word_100', bonus: { atk: 5, goldBonus: 6 }, desc: '成就「王國全圖鑑大師」限定獎勵！攻擊 +5 金幣 +6' },
