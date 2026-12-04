@@ -19,7 +19,18 @@ export default function TitleScreen({
   onSwitchSlot,
   onResetSlot,
   onStart,
+  onOpenAdmin,
 }) {
+  // Hidden admin entry: click the title logo 5 times within 3 seconds.
+  const logoClicksRef = useRef([]);
+  const handleLogoClick = () => {
+    const now = Date.now();
+    logoClicksRef.current = [...logoClicksRef.current.filter((t) => now - t < 3000), now];
+    if (logoClicksRef.current.length >= 5) {
+      logoClicksRef.current = [];
+      onOpenAdmin?.();
+    }
+  };
   const manifest = useAssetManifest();
   const canvasRef = useRef(null);
   const [heroName, setHeroName] = useState(save.heroName || '拼字小勇者');
@@ -126,7 +137,7 @@ export default function TitleScreen({
               paused={save.reduceMotion}
             />
           </div>
-          <div className="title-logo-badge">
+          <div className="title-logo-badge" onClick={handleLogoClick}>
             <PixelIcon name="crown" size={28} />
             <div>
               <h1 className="title-main-h1">單字王國大冒險 2.0</h1>

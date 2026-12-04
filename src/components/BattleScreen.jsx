@@ -18,6 +18,7 @@ import {
   petSkillHeal,
   ultimateDamage,
 } from '../data/balance.js';
+import { getAdminCheats } from '../utils/adminCheats.js';
 import {
   PixelIcon,
   PixelWordIcon,
@@ -275,7 +276,10 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
   const [enemyHp, setEnemyHp] = useState(enemy.hp);
   const [enemyTrailHp, setEnemyTrailHp] = useState(enemy.hp);
   const [combo, setCombo] = useState(0);
-  const [ultimateCharge, setUltimateCharge] = useState(0);
+  const [adminCheats] = useState(getAdminCheats);
+  const [ultimateCharge, setUltimateCharge] = useState(() =>
+    adminCheats.fullUltimate ? ULTIMATE.chargeNeeded : 0
+  );
   const [petCooldown, setPetCooldown] = useState(0);
   const [shieldTurns, setShieldTurns] = useState(0);
   const [activeSkill, setActiveSkill] = useState('listen');
@@ -980,9 +984,10 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
       const boosted = spellBoostRef.current;
       spellBoostRef.current = false;
       const isHeal = skillKind === 'category';
-      const dmg = isHeal
+      const normalDmg = isHeal
         ? categoryDamage(heroAtk)
         : attackDamage({ heroAtk, skillKind, combo: nextCombo, boosted });
+      const dmg = adminCheats.oneHitKill ? enemyHp : normalDmg;
       const healAmt = isHeal ? SKILLS.category.heal : 0;
       const nextEnemyHp = Math.max(0, enemyHp - dmg);
       const nextHeroHp = isHeal ? Math.min(maxHp, heroHp + healAmt) : heroHp;

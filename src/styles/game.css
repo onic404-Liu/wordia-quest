@@ -2511,3 +2511,226 @@ dialog.story-dialog::backdrop {
     padding: 7px 14px;
   }
 }
+
+/* -------- A3 ADMIN PANEL -------- */
+.admin-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(43, 27, 36, 0.6);
+  display: flex;
+  padding: 16px;
+}
+.admin-shell {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0;
+  overflow: hidden;
+}
+.admin-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 3px solid var(--ink);
+  background: var(--paper-deep);
+}
+.admin-header h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+.admin-header .pixel-btn {
+  margin-left: auto;
+}
+.admin-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 8px 12px;
+  overflow-x: auto;
+  border-bottom: 2px solid var(--ink);
+  background: var(--paper-warm);
+}
+.admin-tab {
+  flex: none;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.9rem;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+.admin-tab.is-active {
+  background: var(--blue);
+  color: #fff;
+}
+.admin-body {
+  flex: 1;
+  overflow: auto;
+  padding: 16px;
+  background: var(--paper);
+}
+.admin-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.admin-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 14px;
+}
+.admin-card {
+  border: 2px solid var(--ink);
+  background: #fff;
+  padding: 12px 14px;
+  min-width: 0;
+}
+.admin-card h3 {
+  margin: 4px 0 8px;
+  font-size: 1rem;
+}
+.admin-meta {
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  margin: 6px 0;
+}
+.admin-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+}
+.admin-select,
+.admin-textarea {
+  font: inherit;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  padding: 4px 8px;
+}
+.admin-textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+.admin-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0;
+}
+.admin-table-scroll {
+  overflow-x: auto;
+}
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+.admin-table th,
+.admin-table td {
+  border-bottom: 1px solid var(--paper-deep);
+  padding: 5px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+.admin-table thead th {
+  background: var(--paper-warm);
+  white-space: nowrap;
+}
+.admin-table tbody th {
+  white-space: nowrap;
+  color: var(--ink-soft);
+}
+.admin-table tr.is-boss td {
+  background: #fff3d1;
+}
+.admin-table tr.is-selected td {
+  background: #e3f1fb;
+}
+.admin-table tr.is-pass th {
+  color: var(--green-dark);
+}
+.admin-table tr.is-fail th {
+  color: var(--coral-dark);
+}
+.admin-lines {
+  margin: 4px 0 10px;
+  padding-left: 20px;
+  font-size: 0.88rem;
+}
+.admin-lines p {
+  margin: 2px 0;
+}
+.admin-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.admin-chips li {
+  border: 2px solid var(--coral-dark);
+  padding: 2px 8px;
+  font-size: 0.85rem;
+}
+.admin-link {
+  border: 0;
+  background: none;
+  color: var(--blue-dark);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 0;
+}
+.admin-json {
+  max-height: 420px;
+  overflow: auto;
+  background: var(--paper-warm);
+  padding: 10px;
+  font-size: 0.8rem;
+  margin: 0;
+}
+.admin-asset-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 10px;
+}
+.admin-asset {
+  margin: 0;
+  border: 1px solid var(--paper-deep);
+  padding: 6px;
+  text-align: center;
+}
+.admin-asset img {
+  max-width: 100%;
+  max-height: 80px;
+  image-rendering: pixelated;
+}
+.admin-asset figcaption {
+  font-size: 0.7rem;
+  word-break: break-all;
+  color: var(--ink-soft);
+}
+.admin-log {
+  border: 2px solid var(--green-dark);
+  background: #e8f6ea;
+  padding: 6px 10px;
+  margin: 0;
+}
+@media (max-width: 600px) {
+  .admin-overlay {
+    padding: 0;
+  }
+  .admin-body {
+    padding: 10px;
+  }
+}

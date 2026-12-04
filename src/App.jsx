@@ -11,6 +11,8 @@ import {
 import TitleScreen from './components/TitleScreen.jsx';
 import AdventureScreen from './components/AdventureScreen.jsx';
 import BattleScreen from './components/BattleScreen.jsx';
+import AdminPanel from './components/admin/AdminPanel.jsx';
+import { isAdminUrl } from './utils/adminCheats.js';
 
 export default function App() {
   const [accountState, setAccountState] = useState(() => loadAccountSystem());
@@ -20,6 +22,7 @@ export default function App() {
   const [battleEnemy, setBattleEnemy] = useState(null);
   const [assetsReady, setAssetsReady] = useState(false);
   const [achToast, setAchToast] = useState(null);
+  const [adminOpen, setAdminOpen] = useState(isAdminUrl);
 
   useEffect(() => {
     loadGameAssets().then(() => setAssetsReady(true));
@@ -99,6 +102,15 @@ export default function App() {
 
   return (
     <>
+      {adminOpen && (
+        <AdminPanel
+          save={save}
+          activeSlotId={activeSlotId}
+          onUpdateSave={updateSave}
+          onClose={() => setAdminOpen(false)}
+        />
+      )}
+
       {achToast && (
         <div className="achievement-toast pixel-panel" role="status" aria-live="polite">
           <PixelIcon name={achToast.icon || 'trophy'} size={28} />
@@ -126,6 +138,7 @@ export default function App() {
           onSwitchSlot={handleSwitchSlot}
           onResetSlot={handleResetSlot}
           onStart={() => setScreen('adventure')}
+          onOpenAdmin={() => setAdminOpen(true)}
         />
       )}
 
