@@ -1809,10 +1809,19 @@
     }
   },
   "hiBitChapters": {
-    "orchard": true
+    "orchard": true,
+    "forest": true,
+    "academy": true,
+    "town": true,
+    "castle": true
   },
   "hiBitInteriors": {
     "rest_orchard": true,
-    "wardrobe_room": true
+    "wardrobe_room": true,
+    "rest_forest": true,
+    "rest_academy": true,
+    "rest_town": true,
+    "rest_castle": true,
+    "pet_greenhouse": true
   }
 }

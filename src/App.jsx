@@ -94,7 +94,7 @@ export default function App() {
       <div className="loading-screen">
         <div className="pixel-panel loading-card">
           <h1>單字王國大冒險 Wordia Quest</h1>
-          <p>正在載入 16-bit 像素王國精靈圖與建築畫卷...</p>
+          <p>正在載入 32-bit 繪本像素王國精靈圖與建築畫卷...</p>
         </div>
       </div>
     );

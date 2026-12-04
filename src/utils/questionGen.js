@@ -152,9 +152,13 @@ export function genCategoryQuestion(chapterId, difficulty, review = {}) {
   };
 }
 
-export function genUltimateScrambleQuestion(difficulty, recentIds = []) {
+export function genUltimateScrambleQuestion(difficulty, recentIds = [], chapterId = null) {
   const gradeKey = difficulty === 'low' ? 'low' : 'high';
-  const pool = ULTIMATE_SCRAMBLE_SENTENCES.filter((s) => s.grade === gradeKey);
+  const gradePool = ULTIMATE_SCRAMBLE_SENTENCES.filter((s) => s.grade === gradeKey);
+  const chapterPool = chapterId
+    ? gradePool.filter((s) => s.chapterId === chapterId)
+    : [];
+  const pool = chapterPool.length > 0 ? chapterPool : gradePool;
   const freshPool = filterFresh(pool.length > 0 ? pool : ULTIMATE_SCRAMBLE_SENTENCES, recentIds);
   const item = pickRandom(freshPool);
 
@@ -172,6 +176,7 @@ export function genUltimateScrambleQuestion(difficulty, recentIds = []) {
   return {
     type: 'ultimate_scramble',
     id: item.id,
+    chapterId: item.chapterId || null,
     zh: item.zh,
     targetWords: item.words,
     punct: item.punct || '.',

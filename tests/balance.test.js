@@ -7,6 +7,7 @@ import {
   getPetStage,
   heroAttack,
   heroMaxHp,
+  petAffectionBonus,
   ultimateDamage,
   xpForNextLevel,
 } from '../src/data/balance.js';
@@ -68,8 +69,17 @@ describe('levels', () => {
   });
 });
 
-describe('pet stages', () => {
+describe('pet stages and affection bonus', () => {
   it('evolves at 30 and 80 XP', () => {
     expect([0, 29, 30, 79, 80, 500].map(getPetStage)).toEqual([1, 1, 2, 2, 3, 3]);
+  });
+
+  it('grants +2 bonus heal per 5 affection points, capped at +12 at 30 affection', () => {
+    expect(petAffectionBonus(0)).toBe(0);
+    expect(petAffectionBonus(4)).toBe(0);
+    expect(petAffectionBonus(5)).toBe(2);
+    expect(petAffectionBonus(15)).toBe(6);
+    expect(petAffectionBonus(30)).toBe(12);
+    expect(petAffectionBonus(99)).toBe(12);
   });
 });

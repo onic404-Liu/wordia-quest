@@ -1,5 +1,14 @@
 {
   "phase1_bg_int": "v1.1-144hero:30f7af6269e311f0|v1.1-144hero:8094ac8ef64eb8f8",
   "phase1_hero_gear": "v1.1-144hero:d29d5510cca1bf31",
-  "phase1_orchard_cast": "v1.1-144hero:4459952e85493458"
+  "phase1_orchard_cast": "v1.1-144hero:4459952e85493458",
+  "phase2_bg_forest": "v2.0-hibit:e07f229743c5a1ec",
+  "phase2_bg_academy": "v2.0-hibit:014a170f85c6944a",
+  "phase2_bg_town": "v2.0-hibit:459bffba8269645d",
+  "phase2_bg_castle": "v2.0-hibit:5cb4dc2223103654",
+  "phase2_int_rest_forest": "v2.0-hibit:ae5543d23c809659",
+  "phase2_int_rest_academy": "v2.0-hibit:7a2a8949663e2dcc",
+  "phase2_int_rest_town": "v2.0-hibit:7a55fdc0f199fe37",
+  "phase2_int_rest_castle": "v2.0-hibit:e3df7108eb353fd6",
+  "phase2_int_pet_greenhouse": "v2.0-hibit:a742cc97febfbd32"
 }

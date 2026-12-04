@@ -13,27 +13,72 @@ export function setSfxMuted(muted) {
   sfxMuted = Boolean(muted);
 }
 
+export function scoreVoice(voice, langPrefix) {
+  if (!voice?.lang) return -Infinity;
+  const lang = voice.lang.toLowerCase();
+  const name = voice.name || '';
+  const prefix = langPrefix.toLowerCase();
+  if (!lang.startsWith(prefix)) return -Infinity;
+
+  let score = 0;
+  if (prefix === 'en') {
+    if (lang === 'en-us') score += 30;
+    else if (lang.startsWith('en-us')) score += 20;
+    else if (lang.startsWith('en-gb') || lang.startsWith('en-au') || lang.startsWith('en-ca')) score += 10;
+
+    if (/natural|online/i.test(name)) score += 60;
+    if (/google us english|aria|jenny|ana|guy|samantha|ava|allison|alex/i.test(name)) score += 40;
+    if (/zira|david|mark|hazel|george|susan/i.test(name)) score -= 50;
+  } else if (prefix === 'zh') {
+    if (lang === 'zh-tw') score += 50;
+    else if (lang.startsWith('zh-tw')) score += 40;
+    else if (lang.startsWith('zh-cn')) score -= 25;
+
+    if (/natural|online/i.test(name)) score += 60;
+    if (/hsiaochen|hsiaoyu|yunjhe|google 國語|mei-jia/i.test(name)) score += 40;
+  }
+
+  return score;
+}
+
+export function pickBestVoice(voices, langPrefix) {
+  if (!Array.isArray(voices) || voices.length === 0) return null;
+  let best = null;
+  let bestScore = -Infinity;
+  for (const voice of voices) {
+    const s = scoreVoice(voice, langPrefix);
+    if (s > bestScore) {
+      bestScore = s;
+      best = voice;
+    }
+  }
+  return bestScore > -Infinity ? best : null;
+}
+
 function refreshVoices() {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return [];
   try {
     const list = window.speechSynthesis.getVoices() || [];
     if (list.length > 0) {
       cachedVoices = list;
-      cachedEnVoice =
-        list.find((v) => v.lang === 'en-US' && /natural|google|microsoft|aria|jenny|zira|samantha/i.test(v.name)) ||
-        list.find((v) => v.lang?.startsWith('en-US')) ||
-        list.find((v) => v.lang?.startsWith('en')) ||
-        null;
-      cachedZhVoice =
-        list.find((v) => v.lang === 'zh-TW' && /natural|google|microsoft|hsiao|yun|mei-jia/i.test(v.name)) ||
-        list.find((v) => v.lang?.startsWith('zh-TW')) ||
-        list.find((v) => v.lang?.startsWith('zh')) ||
-        null;
+      cachedEnVoice = pickBestVoice(list, 'en');
+      cachedZhVoice = pickBestVoice(list, 'zh');
     }
     return cachedVoices;
   } catch {
     return [];
   }
+}
+
+export function getVoiceDiagnostics() {
+  ensureVoicesReady();
+  return {
+    totalVoices: cachedVoices.length,
+    enVoiceName: cachedEnVoice?.name || null,
+    enVoiceLang: cachedEnVoice?.lang || null,
+    zhVoiceName: cachedZhVoice?.name || null,
+    zhVoiceLang: cachedZhVoice?.lang || null,
+  };
 }
 
 function ensureVoicesReady() {
@@ -118,8 +163,8 @@ export function speakEnglish(text, { slow = false } = {}) {
     const utter = new SpeechSynthesisUtterance(text);
     if (cachedEnVoice) utter.voice = cachedEnVoice;
     utter.lang = 'en-US';
-    utter.rate = slow ? 0.62 : 0.92;
-    utter.pitch = 1.05;
+    utter.rate = slow ? 0.68 : 0.94;
+    utter.pitch = 1.0;
     window.speechSynthesis.speak(utter);
   } catch {
     // Gracefully ignore speech errors in headless browsers
@@ -134,8 +179,8 @@ export function speakChinese(text, { slow = false } = {}) {
     const utter = new SpeechSynthesisUtterance(text);
     if (cachedZhVoice) utter.voice = cachedZhVoice;
     utter.lang = 'zh-TW';
-    utter.rate = slow ? 0.82 : 1.02;
-    utter.pitch = 1.05;
+    utter.rate = slow ? 0.84 : 1.0;
+    utter.pitch = 1.0;
     window.speechSynthesis.speak(utter);
   } catch {
     // Gracefully ignore speech errors in headless browsers
@@ -217,13 +262,38 @@ export function playSfx(kind) {
   }
 }
 
+const CHAPTER_BGM = {
+  orchard: {
+    tempoMs: 420,
+    notes: [523, 659, 784, 659, 880, 784, 659, 587, 523, 587, 659, 784, 659, 587, 523, 392],
+  },
+  forest: {
+    tempoMs: 460,
+    notes: [440, 523, 659, 523, 587, 659, 784, 659, 440, 523, 587, 659, 523, 440, 392, 440],
+  },
+  academy: {
+    tempoMs: 390,
+    notes: [587, 740, 880, 740, 988, 880, 740, 659, 587, 659, 740, 880, 740, 659, 587, 440],
+  },
+  town: {
+    tempoMs: 400,
+    notes: [523, 659, 784, 880, 784, 659, 587, 523, 659, 784, 880, 1046, 880, 784, 659, 587],
+  },
+  castle: {
+    tempoMs: 450,
+    notes: [392, 494, 587, 659, 740, 659, 587, 494, 392, 440, 494, 587, 659, 587, 494, 392],
+  },
+};
+
 class CozyBgmPlayer {
   constructor() {
     this.timer = null;
     this.playing = false;
     this.pausedByVisibility = false;
     this.step = 0;
-    this.notes = [523, 659, 784, 659, 880, 784, 659, 587, 523, 587, 659, 784, 659, 587, 523, 392];
+    this.chapterId = 'orchard';
+    this.tempoMs = CHAPTER_BGM.orchard.tempoMs;
+    this.notes = CHAPTER_BGM.orchard.notes;
     this.visibilityBound = false;
     this.onVisibilityChange = () => {
       if (typeof document === 'undefined') return;
@@ -282,7 +352,20 @@ class CozyBgmPlayer {
         bOsc.stop(now + 0.58);
       }
       this.step += 1;
-    }, 420);
+    }, this.tempoMs);
+  }
+
+  setChapter(chapterId) {
+    const next = CHAPTER_BGM[chapterId] || CHAPTER_BGM.orchard;
+    if (this.chapterId === chapterId && this.notes === next.notes) return;
+    this.chapterId = chapterId;
+    this.notes = next.notes;
+    this.tempoMs = next.tempoMs;
+    this.step = 0;
+    if (this.playing && !this.pausedByVisibility) {
+      this._clearTimer();
+      this._startInterval();
+    }
   }
 
   start() {

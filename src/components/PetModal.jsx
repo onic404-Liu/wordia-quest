@@ -2,7 +2,13 @@ import React, { useState } from 'react';
 import StoryDialog from './StoryDialog.jsx';
 import { PetSpriteCanvas, PixelIcon } from '../art/spriteLoader.js';
 import { PETS } from '../data/itemsAndPets.js';
-import { PET_GROWTH, PET_STAGE_XP, getPetStage } from '../data/balance.js';
+import {
+  PET_AFFECTION,
+  PET_GROWTH,
+  PET_STAGE_XP,
+  getPetStage,
+  petAffectionBonus,
+} from '../data/balance.js';
 import { playSfx, speakChinese } from '../utils/audio.js';
 
 export function PetPanel({
@@ -30,6 +36,8 @@ export function PetPanel({
   const MAX_XP = PET_STAGE_XP.stage3;
   const isMaxStage = (petData.xp || 0) >= MAX_XP;
   const nextGoal = stage === 1 ? PET_STAGE_XP.stage2 : MAX_XP;
+  const affection = Math.min(PET_AFFECTION.max, petData.affection ?? 0);
+  const affectionBonus = petAffectionBonus(affection);
 
   const handleFeed = () => {
     if (!petData.unlocked || isMaxStage || save.berries <= 0) {
@@ -55,7 +63,7 @@ export function PetPanel({
           ...petData,
           unlocked: true,
           xp: nextXp,
-          affection: (petData.affection || 0) + 1,
+          affection: Math.min(PET_AFFECTION.max, (petData.affection || 0) + 1),
         },
       },
     });
@@ -69,12 +77,13 @@ export function PetPanel({
     const line = selectedPet.cheers[Math.floor(Math.random() * selectedPet.cheers.length)];
     setCheerMsg(line);
     speakChinese(line.zh, { slow: save.speechSlow });
+    const nextAffection = Math.min(PET_AFFECTION.max, (petData.affection || 0) + 1);
     onUpdateSave({
       pets: {
         ...save.pets,
         [selectedPet.id]: {
           ...petData,
-          affection: (petData.affection || 0) + 1,
+          affection: nextAffection,
         },
       },
     });
@@ -191,7 +200,10 @@ export function PetPanel({
                   <span>
                     {isMaxStage ? '已達最終形態' : `成長經驗值 XP：${petData.xp || 0} / ${nextGoal}`}
                   </span>
-                  <span>親密度：{petData.affection ?? 0}</span>
+                  <span>
+                    親密度：{affection} / {PET_AFFECTION.max}
+                    {affectionBonus > 0 ? `（夥伴補血 +${affectionBonus}）` : ''}
+                  </span>
                 </div>
                 <div className="pixel-bar">
                   <div

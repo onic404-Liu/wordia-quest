@@ -117,8 +117,9 @@ export default function AdventureScreen({
   }, [save.sfxMuted]);
 
   useEffect(() => {
+    bgmPlayer.setChapter(chapter.id);
     if (save.bgmEnabled) bgmPlayer.start();
-  }, [save.bgmEnabled]);
+  }, [save.bgmEnabled, chapter.id]);
 
   // Clear movement keys when any overlay opens or window loses focus (P0 touch/key fix)
   const clearKeys = useCallback(() => {

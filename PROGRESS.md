@@ -188,3 +188,27 @@
 - 沒做完：精靈蛋價、精靈支援技差異化、親密度用途（A2-7）；A4 其他待決事項（圖片與發音來源、家長報告、題庫試算表）。
 - 已知風險：價格只依「每章故事金幣」算，沒把小遊戲每日金幣算進去；若實際玩起來覺得太貴，改 `src/data/itemsAndPets.js` 的 price 後跑 `npm test` 即可確認規則仍成立。
 - 建議下一步：精靈蛋價與支援技、B1 題庫對照官方單字表、或請使用者回答 A4 其餘問題。
+
+### 2026-12-04 Antigravity 交接
+- 做了什麼：
+  - **Stage B（玩法、語音與低挫折體驗）**：
+    - B2 語音升級（`src/utils/audio.js`、`tests/audio.test.js`）：實作 `scoreVoice`/`pickBestVoice`/`getVoiceDiagnostics`，優先 Natural/Online/Google/Samantha 與 `zh-TW` HsiaoChen，壓低舊版 SAPI5（Zira/David 等）權重並修正 `pitch: 1.0`。
+    - B1 主題終結技（`src/data/curriculumExtra.js`、`src/utils/questionGen.js`、`tests/questionGen.test.js`）：為全 5 章補齊各至少 2 低年級／2 高年級共 21 題主題造句，並依章節抽題。
+    - B3 五大魔王獎勵型特色機制（`src/data/bossGimmicks.js`、`tests/bossGimmicks.test.js`、`src/components/BattleScreen.jsx`）：`slime_king` 連對應援補血、`bear_king` 破霧增傷與畫布薄霧、`chalk_boss` 換招增傷與額外大絕能量、`clock_guard` 12 秒黃金快答獎勵（超時無扣血懲罰）、`lord_mute` 半血五水晶祝福覺醒。
+    - B4 親密度實用化與低挫折保護（`src/data/balance.js`、`src/components/PetModal.jsx`、`src/components/BattleScreen.jsx`、`src/styles/game.css`、`tests/balance.test.js`）：親密度上限 30、每 5 點 +2 夥伴補血；連錯自動顯示音節／溫柔提示與字母磚高亮；HP ≤ 30% 時精靈自動救援一次；戰敗保留熟練度＋贈送 10G 鼓勵金幣＋一鍵滿血重戰。
+  - **Stage C（C1 + C2 全五章場景與全 7 間室內 Hi-Bit 升級）**：
+    - 產出第 2～5 章戶外全景（`forest`, `academy`, `town`, `castle`，`1024×448`）與 5 間室內場景（`rest_forest`, `rest_academy`, `rest_town`, `rest_castle`, `pet_greenhouse`，`960×448`），原圖存於 `scripts/raw_bg/`（未入 git）。
+    - 新增可重複執行之 `scripts/process_hibit_phase2.py`，寫入 `public/assets/` 與 `scripts/hibit_state.json`，並將 `public/assets/manifest.json` 的 `hiBitChapters`（全 5 章）與 `hiBitInteriors`（全 7 間）全數開啟；更新 `src/utils/weatherParticles.js` 與 `src/components/InteriorScene.jsx` 配合新圖。
+  - **Stage D（章節 BGM 與維護文件）**：
+    - `src/utils/audio.js` + `src/components/AdventureScreen.jsx` 加入五章專屬曲調 `bgmPlayer.setChapter(chapter.id)`。
+    - 更新 `package.json`、`README.md`（補上可維護性對照表與 `build:assets` 警告）與 `src/App.jsx` 載入提示文字。
+- 沒做完的項目：
+  - **C3 第 2～5 章角色／怪物／精靈／NPC 圖集（7 張）**：`image-generator` 在產生時達到 5 小時配額上限（HTTP 429），故 `fox_imp`、`eraser_bird`、`clock_bug`、`shadow_beast`、`bear_king`、`chalk_boss`、`clock_guard`、`ranger_leo`、`miss_lily`、`grandpa_clock`、`light_owl` 及 `hooty`/`puff`/`ticky`/`lumi` 仍沿用既有可玩 sprite；`scripts/process_hibit_phase2.py` 已寫好 C3 自動切片掛鉤，待配額重置補入 `scripts/raw_bg/sheet_*.png` 後重跑即可。
+  - C4（`word_icons.png` / `ui_icons.png`）、D1/D3 實機瀏覽器全五章跑測、`GAME_DESIGN_PLAN.md` 勾選（依規則需人類確認後勾選）。
+- 已知風險或踩到的坑：
+  - Windows PowerShell 因執行原則限制需使用 `npm.cmd` / `npx.cmd`（不能直接跑 `npm` / `npx`）。
+  - 實作 `BattleScreen.jsx` state hook 時需留意 `tests/e2e/battle.e2e.cjs` 透過 `__reactFiber` 讀取同時具備 `.type` 與 `.promptZh` 的 state 來辨識題目物件，因此輔助 UI state 不可同時包含這兩個鍵。
+- 建議下一步：
+  1. 確認是否勾選 `GAME_DESIGN_PLAN.md` 的 B1～B4、C1～C2、D2 項目並 commit/push。
+  2. 等圖片配額重置後補齊 C3 7 張 2×2 圖集並跑 `python scripts/process_hibit_phase2.py`。
+  3. 跑一次實機瀏覽器全章節試玩（含 Ch.2～5 場景與魔王戰手感）。

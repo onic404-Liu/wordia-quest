@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "單字王國大冒險 Wordia Quest - 16-bit Storybook Pixel Art Elementary English RPG",
+  "description": "單字王國大冒險 Wordia Quest - 32-bit Hi-Bit Storybook Pixel Art Elementary English RPG",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

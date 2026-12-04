@@ -111,3 +111,24 @@ export const PET_GROWTH = {
   victoryXp: 6,
   pipBossBonusXp: 20,
 };
+
+export const PET_AFFECTION = {
+  max: 30,
+  step: 5,
+  healPerStep: 2,
+  maxBonusHeal: 12,
+};
+
+export function petAffectionBonus(affection = 0) {
+  const clamped = Math.min(PET_AFFECTION.max, Math.max(0, affection));
+  return Math.min(
+    PET_AFFECTION.maxBonusHeal,
+    Math.floor(clamped / PET_AFFECTION.step) * PET_AFFECTION.healPerStep
+  );
+}
+
+export const LOW_FRUSTRATION = {
+  rescueHpRatio: 0.3,
+  rescueHeal: 25,
+  defeatEncourageGold: 10,
+};

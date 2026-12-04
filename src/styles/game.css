@@ -716,6 +716,78 @@
   background: #ffe3d8;
 }
 
+.hp-bar-track {
+  position: relative;
+}
+
+.boss-gimmick-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  background: #fff7dc;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.boss-gimmick-text {
+  flex: 1;
+  min-width: 200px;
+}
+
+.clock-bonus-bar {
+  position: relative;
+  width: 138px;
+  height: 22px;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: #f0e4cd;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.clock-bonus-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: #ffd24c;
+  transition: width 0.2s linear;
+}
+
+.clock-bonus-bar span {
+  position: relative;
+  z-index: 1;
+}
+
+.gentle-hint-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 2px solid #d4961a;
+  border-radius: 8px;
+  background: #fff8da;
+  color: #5b3b09;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.letter-tile.is-hint-pulse {
+  box-shadow: 0 0 0 3px #ffd24c, 0 0 12px rgba(255, 210, 76, 0.9);
+  transform: translateY(-2px);
+}
+
+.defeat-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
 .result-head {
   display: flex;
   align-items: center;

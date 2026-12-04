@@ -4,6 +4,7 @@ import { CHAPTER_STORIES, EPILOGUE_SCRIPT } from '../data/storyData.js';
 import { PETS, getHeroBonusStats } from '../data/itemsAndPets.js';
 import {
   LEVEL,
+  LOW_FRUSTRATION,
   PET_GROWTH,
   PET_SKILL,
   SKILLS,
@@ -15,9 +16,16 @@ import {
   getPetStage,
   heroAttack,
   heroMaxHp,
+  petAffectionBonus,
   petSkillHeal,
   ultimateDamage,
 } from '../data/balance.js';
+import {
+  BOSS_GIMMICKS,
+  applyBossBonusDamage,
+  getBossGimmick,
+  shouldTriggerLordMutePhase2,
+} from '../data/bossGimmicks.js';
 import { getAdminCheats } from '../utils/adminCheats.js';
 import {
   PixelIcon,
@@ -253,6 +261,42 @@ function drawHeroShieldAura(ctx, cx, cy, t, turnsLeft, expandBoost = 0) {
   ctx.restore();
 }
 
+function drawBattleMistOverlay(ctx, t, rm) {
+  ctx.save();
+  const drift = rm ? 0 : Math.sin(t * 0.9) * 28;
+  const grad = ctx.createLinearGradient(0, 60, 0, BATTLE_H - 20);
+  grad.addColorStop(0, 'rgba(220, 238, 248, 0.08)');
+  grad.addColorStop(0.55, 'rgba(226, 242, 250, 0.34)');
+  grad.addColorStop(1, 'rgba(210, 232, 245, 0.14)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, BATTLE_W, BATTLE_H);
+
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+  for (let i = 0; i < 4; i += 1) {
+    const cx = ((i * 260 + drift + (rm ? 0 : t * 18)) % (BATTLE_W + 220)) - 110;
+    const cy = 120 + (i % 2) * 70;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, 130, 30, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawBossPhase2Aura(ctx, cx, cy, t) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  const pulse = 1 + Math.sin(t * 4) * 0.06;
+  const grad = ctx.createRadialGradient(0, 0, 18, 0, 0, 96 * pulse);
+  grad.addColorStop(0, 'rgba(255, 232, 130, 0.36)');
+  grad.addColorStop(0.55, 'rgba(180, 112, 255, 0.28)');
+  grad.addColorStop(1, 'rgba(180, 112, 255, 0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(0, 0, 96 * pulse, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
 export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
   const manifest = useAssetManifest();
   const canvasRef = useRef(null);
@@ -268,8 +312,13 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
   const maxHp = heroMaxHp(save, bonuses);
   const heroAtk = heroAttack(save, bonuses);
   const activePet = PETS.find((p) => p.id === save.activePetId) || PETS[0];
-  const petData = save.pets?.[activePet.id] || { unlocked: true, xp: 0 };
+  const petData = save.pets?.[activePet.id] || { unlocked: true, xp: 0, affection: 0 };
   const petStage = getPetStage(petData.xp || 0);
+  const affectionHealBonus = petAffectionBonus(petData.affection || 0);
+  const bossGimmick = useMemo(
+    () => (enemy.isBoss ? getBossGimmick(enemy.spriteId) : null),
+    [enemy.isBoss, enemy.spriteId]
+  );
 
   const [heroHp, setHeroHp] = useState(save.hp);
   const [heroTrailHp, setHeroTrailHp] = useState(save.hp);
@@ -289,6 +338,14 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
   const [ultMistakes, setUltMistakes] = useState(0);
   const [disabledChoices, setDisabledChoices] = useState([]);
   const [revealedSyllable, setRevealedSyllable] = useState(false);
+  const [questionWrongCount, setQuestionWrongCount] = useState(0);
+  const [gentleHint, setGentleHint] = useState(null);
+  const [mistActive, setMistActive] = useState(() => enemy.isBoss && enemy.spriteId === 'bear_king');
+  const [clockBonusLeftMs, setClockBonusLeftMs] = useState(() =>
+    enemy.isBoss && enemy.spriteId === 'clock_guard' ? BOSS_GIMMICKS.clock_guard.windowMs : 0
+  );
+  const [bossPhase2, setBossPhase2] = useState(false);
+  const [petRescueUsed, setPetRescueUsed] = useState(false);
   const [isAnimating, setIsAnimating] = useState(false);
   const [feedback, setFeedback] = useState(null);
   const [battleEnd, setBattleEnd] = useState(null); // 'victory' | 'defeat' | null
@@ -321,6 +378,16 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
   battleEndRef.current = battleEnd;
   const reduceMotionRef = useRef(save.reduceMotion);
   reduceMotionRef.current = save.reduceMotion;
+  const mistActiveRef = useRef(mistActive);
+  mistActiveRef.current = mistActive;
+  const mistTurnsRef = useRef(0);
+  const lastCorrectSkillRef = useRef(null);
+  const clockBonusRef = useRef(clockBonusLeftMs);
+  clockBonusRef.current = clockBonusLeftMs;
+  const bossPhase2Ref = useRef(bossPhase2);
+  bossPhase2Ref.current = bossPhase2;
+  const petRescueUsedRef = useRef(petRescueUsed);
+  petRescueUsedRef.current = petRescueUsed;
 
   const animRef = useRef({
     active: false,
@@ -548,6 +615,9 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
       const enemyX = 706 + enemyDx;
       const mInfo = manifest.monsters[enemy.spriteId];
       if (mInfo && (enemyHpRef.current > 0 || anim.active)) {
+        if (bossPhase2Ref.current && enemy.spriteId === 'lord_mute') {
+          drawBossPhase2Aura(ctx, enemyX, BATTLE_FOOT_Y - 66, t);
+        }
         const mFrames = mInfo.poses[enemyPoseKey] || [0, 1, 2, 3];
         const mFr = rm
           ? mFrames[0]
@@ -723,6 +793,10 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
         }
       }
 
+      if (mistActiveRef.current) {
+        drawBattleMistOverlay(ctx, t, rm);
+      }
+
       ctx.restore();
       rafId = requestAnimationFrame(render);
     };
@@ -737,8 +811,13 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
       setActiveSkill(skillType);
       setDisabledChoices([]);
       setRevealedSyllable(false);
+      setQuestionWrongCount(0);
+      setGentleHint(null);
       setFeedback(null);
       spellBoostRef.current = false;
+      if (bossGimmick?.type === 'quick_bonus') {
+        setClockBonusLeftMs(bossGimmick.windowMs);
+      }
       let q;
       const recent = recentIdsRef.current;
       const review = { ...reviewRef.current, recentIds: recent };
@@ -763,13 +842,31 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
       }
       setQuestion(q);
     },
-    [chapter.id, save.difficulty, save.speechSlow]
+    [chapter.id, save.difficulty, save.speechSlow, bossGimmick]
   );
 
   useEffect(() => {
     initialSpokenRef.current = false;
+    setMistActive(Boolean(enemy.isBoss && enemy.spriteId === 'bear_king'));
+    mistTurnsRef.current = 0;
+    lastCorrectSkillRef.current = null;
+    setBossPhase2(false);
+    setPetRescueUsed(false);
+    petRescueUsedRef.current = false;
+    setBossBonusGold(0);
+    bonusGoldRef.current = 0;
     loadQuestion('listen', { autoSpeak: false });
-  }, [enemy.id, loadQuestion]);
+  }, [enemy.id, enemy.isBoss, enemy.spriteId, loadQuestion]);
+
+  useEffect(() => {
+    if (bossGimmick?.type !== 'quick_bonus' || cutscene || isAnimating || battleEnd || !question) {
+      return undefined;
+    }
+    const id = setInterval(() => {
+      setClockBonusLeftMs((ms) => Math.max(0, ms - 200));
+    }, 200);
+    return () => clearInterval(id);
+  }, [bossGimmick, cutscene, isAnimating, battleEnd, question]);
 
   // Wait until Boss intro cutscene closes + smooth entry beat before speaking the 1st English word!
   useEffect(() => {
@@ -947,19 +1044,63 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
       onUpdateSave((prev) => ({
         stats: { ...prev.stats, maxCombo: Math.max(prev.stats.maxCombo || 0, nextCombo) },
       }));
-      setUltimateCharge((c) => Math.min(ULTIMATE.chargeNeeded, c + 1));
+
+      let extraUlt = 0;
+      let gimmickHeal = 0;
+      const gimmickNotes = [];
+
+      if (bossGimmick?.type === 'fruit_cheer' && nextCombo % bossGimmick.comboInterval === 0) {
+        gimmickHeal = bossGimmick.healAmount;
+        gimmickNotes.push(`果香應援 +${gimmickHeal} HP`);
+      }
+
+      if (bossGimmick?.type === 'mist_clear') {
+        if (mistActiveRef.current) {
+          setMistActive(false);
+          mistTurnsRef.current = 0;
+          gimmickNotes.push('迷霧破散 x1.25');
+        } else {
+          mistTurnsRef.current += 1;
+          if (mistTurnsRef.current >= bossGimmick.mistReturnInterval) {
+            mistTurnsRef.current = 0;
+            setMistActive(true);
+          }
+        }
+      }
+
+      const switchedSkill =
+        bossGimmick?.type === 'skill_switch' &&
+        lastCorrectSkillRef.current &&
+        lastCorrectSkillRef.current !== skillKind;
+      if (bossGimmick?.type === 'skill_switch') {
+        if (switchedSkill) {
+          extraUlt = bossGimmick.extraUltCharge;
+          gimmickNotes.push('換招連擊 x1.2 & +1大絕');
+        }
+        lastCorrectSkillRef.current = skillKind;
+      }
+
+      const quickBonusActive = bossGimmick?.type === 'quick_bonus' && clockBonusRef.current > 0;
+      if (quickBonusActive) {
+        bonusGoldRef.current += bossGimmick.bonusGold;
+        setBossBonusGold((g) => g + bossGimmick.bonusGold);
+        gimmickNotes.push(`黃金快答 x1.25 & +${bossGimmick.bonusGold}G`);
+      }
+
+      setUltimateCharge((c) => Math.min(ULTIMATE.chargeNeeded, c + 1 + extraUlt));
       if (petCooldown > 0) setPetCooldown((c) => c - 1);
 
       // Sentence Shield: Pure defensive Aura around Hero (no attack / zero monster damage!)
       if (skillKind === 'sentence') {
-        const barrierHeal = SKILLS.sentence.heal;
+        const barrierHeal = SKILLS.sentence.heal + gimmickHeal;
         const nextHeroHp = Math.min(maxHp, heroHp + barrierHeal);
         playSfx('heal');
         setShieldTurns(SKILLS.sentence.shieldTurns);
         setHeroHp(nextHeroHp);
+        const extraMsg = gimmickNotes.length ? `｜${gimmickNotes.join('・')}` : '';
         setFeedback({
           ok: true,
-          title: '句型護盾 AURA 展開！（減傷 60% 持續 3 次受擊 + 回復 8 HP）',
+          title: `句型護盾 AURA 展開！（減傷 60% 持續 3 次受擊 + 回復 ${barrierHeal} HP${extraMsg}）`,
           detail,
         });
 
@@ -970,7 +1111,7 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
           startMs: performance.now(),
           durationMs: 1150,
           impactMs: 220,
-          popText: '護盾 AURA +8HP',
+          popText: `護盾 AURA +${barrierHeal}HP`,
           popColor: '#8ce0ff',
         };
 
@@ -984,18 +1125,42 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
       const boosted = spellBoostRef.current;
       spellBoostRef.current = false;
       const isHeal = skillKind === 'category';
-      const normalDmg = isHeal
+      let normalDmg = isHeal
         ? categoryDamage(heroAtk)
         : attackDamage({ heroAtk, skillKind, combo: nextCombo, boosted });
+      if (bossGimmick?.type === 'mist_clear' && gimmickNotes.some((n) => n.startsWith('迷霧破散'))) {
+        normalDmg = applyBossBonusDamage(normalDmg, bossGimmick.bonusMult);
+      } else if (switchedSkill) {
+        normalDmg = applyBossBonusDamage(normalDmg, bossGimmick.bonusMult);
+      } else if (quickBonusActive) {
+        normalDmg = applyBossBonusDamage(normalDmg, bossGimmick.bonusMult);
+      }
+
       const dmg = adminCheats.oneHitKill ? enemyHp : normalDmg;
-      const healAmt = isHeal ? SKILLS.category.heal : 0;
+      const healAmt = (isHeal ? SKILLS.category.heal : 0) + gimmickHeal;
       const nextEnemyHp = Math.max(0, enemyHp - dmg);
-      const nextHeroHp = isHeal ? Math.min(maxHp, heroHp + healAmt) : heroHp;
+      const triggeredPhase2 =
+        bossGimmick?.type === 'starlight_phase2' &&
+        shouldTriggerLordMutePhase2(enemyHp, nextEnemyHp, enemy.hp, bossPhase2Ref.current);
+      const p2Heal = triggeredPhase2 ? bossGimmick.blessingHeal : 0;
+      const nextHeroHp =
+        healAmt + p2Heal > 0 ? Math.min(maxHp, heroHp + healAmt + p2Heal) : heroHp;
+
+      if (triggeredPhase2) {
+        setBossPhase2(true);
+        setShieldTurns((s) => Math.max(s, bossGimmick.blessingShieldTurns));
+        setUltimateCharge(ULTIMATE.chargeNeeded);
+        gimmickNotes.push(`五水晶覺醒！+${p2Heal} HP & 護盾 & 大絕全滿`);
+      }
 
       const fxKey = skillKind === 'spell' ? 'fireball' : isHeal ? 'heal' : 'slash';
 
       playSfx('tap');
-      setFeedback({ ok: true, title, detail });
+      setFeedback({
+        ok: true,
+        title: gimmickNotes.length ? `${title}（${gimmickNotes.join('・')}）` : title,
+        detail,
+      });
 
       animRef.current = {
         active: true,
@@ -1004,15 +1169,16 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
         startMs: performance.now(),
         durationMs: ANIM_TOTAL_MS,
         impactMs: ANIM_IMPACT_MS,
-        popText: isHeal ? `+${healAmt}HP -${dmg}` : `-${dmg}!`,
-        popColor: isHeal ? '#a8ea84' : '#ffd24c',
+        popText: healAmt + p2Heal > 0 ? `+${healAmt + p2Heal}HP -${dmg}` : `-${dmg}!`,
+        popColor: healAmt + p2Heal > 0 ? '#a8ea84' : '#ffd24c',
       };
 
       scheduleTimer(() => {
-        if (isHeal) {
+        if (isHeal || healAmt + p2Heal > 0) {
           playSfx('heal');
           setHeroHp(nextHeroHp);
-        } else {
+        }
+        if (!isHeal) {
           playSfx(skillKind === 'spell' ? 'crit' : 'hit');
         }
         setEnemyHp(nextEnemyHp);
@@ -1030,13 +1196,60 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
       setCombo(0);
       spellBoostRef.current = false;
       if (petCooldown > 0) setPetCooldown((c) => c - 1);
+
+      if (bossGimmick?.type === 'mist_clear' && !mistActiveRef.current) {
+        mistTurnsRef.current += 1;
+        if (mistTurnsRef.current >= bossGimmick.mistReturnInterval) {
+          mistTurnsRef.current = 0;
+          setMistActive(true);
+        }
+      }
+
+      const nextWrong = questionWrongCount + 1;
+      setQuestionWrongCount(nextWrong);
+      setRevealedSyllable(true);
+
+      if (nextWrong >= 2 && question) {
+        if (question.type === 'spell') {
+          const idx = spellSlots.findIndex((s, i) => !s || s.ch !== question.letters[i]);
+          if (idx >= 0) {
+            setGentleHint(`溫柔提示：第 ${idx + 1} 格字母是「${question.letters[idx].toUpperCase()}」喔！`);
+          }
+        } else if (question.type === 'listen' || question.type === 'category') {
+          setGentleHint(
+            `溫柔提示：「${question.target.word}」開頭是 ${question.target.word[0].toUpperCase()}，意思是「${question.target.zh}」`
+          );
+        } else if (question.type === 'sentence') {
+          setGentleHint(`溫柔提示：這句意思是「${question.sentence.zh}」`);
+        }
+      }
+
       const shielded = shieldTurns > 0;
       const taken = enemyHitDamage(enemy.atk, shielded);
       if (shielded) {
         setShieldTurns((s) => Math.max(0, s - 1));
       }
-      const nextHeroHp = Math.max(0, heroHp - taken);
-      setFeedback({ ok: false, title, detail });
+      const rawNextHeroHp = Math.max(0, heroHp - taken);
+      const rescueThreshold = Math.ceil(maxHp * LOW_FRUSTRATION.rescueHpRatio);
+      const canAutoRescue = !petRescueUsedRef.current && rawNextHeroHp <= rescueThreshold;
+      const rescueHealAmt = canAutoRescue ? LOW_FRUSTRATION.rescueHeal + affectionHealBonus : 0;
+      const finalHeroHp = canAutoRescue
+        ? Math.min(maxHp, rawNextHeroHp + rescueHealAmt)
+        : rawNextHeroHp;
+
+      if (canAutoRescue) {
+        petRescueUsedRef.current = true;
+        setPetRescueUsed(true);
+        setShieldTurns((s) => s + 1);
+      }
+
+      setFeedback({
+        ok: false,
+        title: canAutoRescue
+          ? `${title}（${activePet.name.split(' ')[0]} 緊急救援 +${rescueHealAmt} HP & 護盾！）`
+          : title,
+        detail,
+      });
 
       animRef.current = {
         active: true,
@@ -1045,19 +1258,26 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
         startMs: performance.now(),
         durationMs: ANIM_TOTAL_MS,
         impactMs: ANIM_IMPACT_MS,
-        popText: shielded ? `護盾減傷 -${taken}` : `-${taken} HP`,
-        popColor: shielded ? '#8ce0ff' : '#ffa2b2',
+        popText: canAutoRescue
+          ? `夥伴救援 +${rescueHealAmt}HP`
+          : shielded
+            ? `護盾減傷 -${taken}`
+            : `-${taken} HP`,
+        popColor: canAutoRescue ? '#a8ea84' : shielded ? '#8ce0ff' : '#ffa2b2',
       };
 
       scheduleTimer(() => {
-        playSfx('wrong');
-        setHeroHp(nextHeroHp);
+        playSfx(canAutoRescue ? 'pet' : 'wrong');
+        setHeroHp(finalHeroHp);
       }, ANIM_IMPACT_MS);
 
       scheduleTimer(() => {
         setIsAnimating(false);
-        if (nextHeroHp <= 0) {
-          onUpdateSave({ hp: maxHp });
+        if (finalHeroHp <= 0) {
+          onUpdateSave((prev) => ({
+            hp: maxHp,
+            gold: prev.gold + LOW_FRUSTRATION.defeatEncourageGold,
+          }));
           setBattleEnd('defeat');
         } else if (activeSkillRef.current === 'spell') {
           setSpellSlots((cur) => cur.map((s) => (s?.locked ? s : null)));
@@ -1161,7 +1381,7 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
 
     const st = activePet.skillType || 'hint_letter';
     let popText = '';
-    let heal = petSkillHeal(petStage);
+    let heal = petSkillHeal(petStage) + affectionHealBonus;
 
     // Smart Spell Helper: fix first wrong OR empty slot so we never auto-submit a wrong spelling!
     const fillSafeSpellLetter = (boostDmg = false) => {
@@ -1229,13 +1449,13 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
       }
     } else if (st === 'shield_heal') {
       // Ticky: Big heal +1 combo +1 ultimate charge!
-      heal = PET_SKILL.shieldHealBase + petStage * PET_SKILL.shieldHealPerStage;
+      heal = PET_SKILL.shieldHealBase + petStage * PET_SKILL.shieldHealPerStage + affectionHealBonus;
       setCombo((c) => c + 1);
       setUltimateCharge((u) => Math.min(ULTIMATE.chargeNeeded, u + 1));
       popText = `+${heal}HP COMBO!`;
     } else if (st === 'gold_combo') {
       // Lumi: Direct starlight damage + bonus gold + heal!
-      heal = PET_SKILL.starHeal;
+      heal = PET_SKILL.starHeal + affectionHealBonus;
       bonusGoldRef.current += PET_SKILL.starGold;
       setBossBonusGold((g) => g + PET_SKILL.starGold);
       const starDmg = Math.round(heroAtk * PET_SKILL.starAtkMult);
@@ -1286,7 +1506,7 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
     if (ultimateCharge < ULTIMATE.chargeNeeded || isAnimating || battleEnd) return;
     unlockAudio();
     playSfx('evolve');
-    const uq = genUltimateScrambleQuestion(save.difficulty, recentUltIdsRef.current);
+    const uq = genUltimateScrambleQuestion(save.difficulty, recentUltIdsRef.current, chapter.id);
     recentUltIdsRef.current = [...recentUltIdsRef.current, uq.id].slice(-5);
     setActiveSkill('ultimate');
     setUltBlocks([]);
@@ -1307,13 +1527,23 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
     const bonusHeal = perfectFirstTry ? ULTIMATE.perfectHeal : 0;
     const dmg = ultimateDamage(heroAtk, perfectFirstTry);
     const nextEnemyHp = Math.max(0, enemyHp - dmg);
-    const nextHeroHp = Math.min(maxHp, heroHp + bonusHeal);
+    const triggeredPhase2 =
+      bossGimmick?.type === 'starlight_phase2' &&
+      shouldTriggerLordMutePhase2(enemyHp, nextEnemyHp, enemy.hp, bossPhase2Ref.current);
+    const p2Heal = triggeredPhase2 ? bossGimmick.blessingHeal : 0;
+    const nextHeroHp = Math.min(maxHp, heroHp + bonusHeal + p2Heal);
+
+    if (triggeredPhase2) {
+      setBossPhase2(true);
+      setShieldTurns((s) => Math.max(s, bossGimmick.blessingShieldTurns));
+      setUltimateCharge(ULTIMATE.chargeNeeded);
+    }
 
     setFeedback({
       ok: true,
       title: perfectFirstTry
-        ? `完美一擊詠唱！彩虹終結技 MAX OVERDRIVE！（-${dmg} 傷害 / +${bonusHeal} HP）`
-        : `彩虹單字終結技發動！（-${dmg} 傷害）`,
+        ? `完美一擊詠唱！彩虹終結技 MAX OVERDRIVE！（-${dmg} 傷害 / +${bonusHeal + p2Heal} HP）`
+        : `彩虹單字終結技發動！（-${dmg} 傷害${p2Heal > 0 ? ` / 五水晶覺醒 +${p2Heal} HP` : ''}）`,
       detail: `${uq.fullSentence}（${uq.zh}）`,
     });
 
@@ -1330,7 +1560,7 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
 
     scheduleTimer(() => {
       playSfx('ultimate');
-      if (bonusHeal > 0) setHeroHp(nextHeroHp);
+      if (bonusHeal + p2Heal > 0) setHeroHp(nextHeroHp);
       setEnemyHp(nextEnemyHp);
     }, ANIM_IMPACT_MS);
 
@@ -1419,6 +1649,29 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
     }
   };
 
+  const handleRetryBattle = () => {
+    playSfx('heal');
+    setBattleEnd(null);
+    setVictoryRewards(null);
+    setHeroHp(maxHp);
+    setHeroTrailHp(maxHp);
+    setEnemyHp(enemy.hp);
+    setEnemyTrailHp(enemy.hp);
+    setCombo(0);
+    setShieldTurns(0);
+    setPetCooldown(0);
+    setUltimateCharge(adminCheats.fullUltimate ? ULTIMATE.chargeNeeded : 0);
+    setMistActive(Boolean(enemy.isBoss && enemy.spriteId === 'bear_king'));
+    mistTurnsRef.current = 0;
+    lastCorrectSkillRef.current = null;
+    setBossPhase2(false);
+    setPetRescueUsed(false);
+    petRescueUsedRef.current = false;
+    setBossBonusGold(0);
+    bonusGoldRef.current = 0;
+    loadQuestion('listen');
+  };
+
   return (
     <div className={`battle-shell ${save.reduceMotion ? 'reduce-motion' : ''}`}>
       {/* TOP BATTLE ARENA */}
@@ -1477,6 +1730,27 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
           <div className="monster-quip-strip">
             <PixelIcon name="sparkle" size={16} />
             <span>{enemy.name}：「{monsterQuip}」</span>
+          </div>
+        )}
+
+        {bossGimmick && !battleEnd && (
+          <div className="boss-gimmick-bar">
+            <span className="status-tag status-equipped">
+              {bossPhase2 ? '星光覺醒 Phase 2' : bossGimmick.badge}
+            </span>
+            <span className="boss-gimmick-text">
+              <strong>{bossGimmick.name}：</strong>
+              {bossGimmick.desc}
+            </span>
+            {bossGimmick.type === 'quick_bonus' && (
+              <div className="clock-bonus-bar" aria-label="黃金快答倒數">
+                <div
+                  className="clock-bonus-fill"
+                  style={{ width: `${Math.round((clockBonusLeftMs / bossGimmick.windowMs) * 100)}%` }}
+                />
+                <span>{clockBonusLeftMs > 0 ? `${Math.ceil(clockBonusLeftMs / 1000)}s 黃金獎勵` : '安心慢答中'}</span>
+              </div>
+            )}
           </div>
         )}
 
@@ -1699,12 +1973,20 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
                   <div className="spell-tiles-row">
                     {question.tiles.map((tile) => {
                       const used = spellSlots.some((s) => s?.id === tile.id);
+                      const nextMissingIdx = spellSlots.findIndex(
+                        (s, i) => !s || s.ch !== question.letters[i]
+                      );
+                      const isHintTile =
+                        questionWrongCount >= 2 &&
+                        !used &&
+                        nextMissingIdx >= 0 &&
+                        tile.ch === question.letters[nextMissingIdx];
                       return (
                         <button
                           key={tile.id}
                           type="button"
                           disabled={used || isAnimating}
-                          className={`letter-tile pixel-btn ${used ? 'is-used' : 'pixel-btn-gold'}`}
+                          className={`letter-tile pixel-btn ${used ? 'is-used' : 'pixel-btn-gold'} ${isHintTile ? 'is-hint-pulse' : ''}`}
                           onClick={() => handlePickTile(tile)}
                         >
                           {tile.ch.toUpperCase()}
@@ -1787,6 +2069,13 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
                 </div>
               )}
 
+              {gentleHint && (
+                <div className="gentle-hint-box" role="note">
+                  <PixelIcon name="sparkle" size={18} />
+                  <span>{gentleHint}</span>
+                </div>
+              )}
+
               {feedback && (
                 <div className={`battle-feedback ${feedback.ok ? 'is-ok' : 'is-wrong'}`} role="status" aria-live="polite">
                   <PixelIcon name={feedback.ok ? 'check' : 'hint'} size={20} />
@@ -1842,14 +2131,22 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
           <div className="result-head">
             <PixelIcon name="heart" size={40} />
             <div>
-              <h2>勇者先回村莊休息一下！</h2>
-              <p>別擔心，金幣與收集到的單字都完整保留，體力已為你補滿囉！</p>
+              <h2>勇者先休息一下，再接再厲！</h2>
+              <p>
+                別擔心！收集到的單字與熟練度都完整保留，還獲得 <strong>+{LOW_FRUSTRATION.defeatEncourageGold} 鼓勵金幣</strong>，體力也已全滿囉！
+              </p>
             </div>
           </div>
-          <button type="button" className="pixel-btn pixel-btn-lg pixel-btn-primary" onClick={onFinish}>
-            <PixelIcon name="home" size={22} />
-            <span>恢復元氣返回地圖</span>
-          </button>
+          <div className="defeat-actions-row">
+            <button type="button" className="pixel-btn pixel-btn-lg pixel-btn-gold" onClick={handleRetryBattle}>
+              <PixelIcon name="sword" size={22} />
+              <span>再試一次！(滿血重戰)</span>
+            </button>
+            <button type="button" className="pixel-btn pixel-btn-lg pixel-btn-primary" onClick={onFinish}>
+              <PixelIcon name="home" size={22} />
+              <span>恢復元氣返回地圖</span>
+            </button>
+          </div>
         </section>
       )}
 

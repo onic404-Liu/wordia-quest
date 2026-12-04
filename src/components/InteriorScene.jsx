@@ -44,6 +44,14 @@ const HOTSPOTS = {
 
 const MIRROR_POSES = ['idle', 'happy', 'attack', 'walk', 'idle_alt'];
 
+const WINDOW_BEAM_RGB = {
+  orchard: '255, 246, 196',
+  forest: '214, 248, 192',
+  academy: '234, 224, 255',
+  town: '255, 214, 158',
+  castle: '198, 218, 255',
+};
+
 export default function InteriorScene({
   type = 'rest',
   chapter,
@@ -397,11 +405,12 @@ export default function InteriorScene({
           ctx.fillStyle = fireGrad;
           ctx.fillRect(520, 175, 290, 265);
 
-          // Diagonal sunlight shaft streaming from orchard window onto round green rug
+          // Diagonal sunlight shaft streaming from chapter window onto central rug
+          const winRgb = WINDOW_BEAM_RGB[chapter?.id] || WINDOW_BEAM_RGB.orchard;
           const winPulse = save?.reduceMotion ? 0.12 : 0.10 + (Math.sin(t * 1.1) + 1) * 0.025;
           const sunGrad = ctx.createLinearGradient(460, 120, 520, 410);
-          sunGrad.addColorStop(0, `rgba(255, 246, 196, ${winPulse.toFixed(3)})`);
-          sunGrad.addColorStop(1, 'rgba(255, 246, 196, 0)');
+          sunGrad.addColorStop(0, `rgba(${winRgb}, ${winPulse.toFixed(3)})`);
+          sunGrad.addColorStop(1, `rgba(${winRgb}, 0)`);
           ctx.fillStyle = sunGrad;
           ctx.beginPath();
           ctx.moveTo(432, 130);

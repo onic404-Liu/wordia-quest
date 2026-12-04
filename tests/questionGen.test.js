@@ -60,4 +60,12 @@ describe.each(['low', 'high'])('ultimate scramble, difficulty %s', (difficulty) 
       expect(q.fullSentence.startsWith(q.targetWords.join(' '))).toBe(true);
     }
   });
+
+  it('provides chapter-themed sentences for all 5 chapters', () => {
+    for (const ch of CHAPTERS) {
+      const q = genUltimateScrambleQuestion(difficulty, [], ch.id);
+      expect(q.chapterId).toBe(ch.id);
+      expect(q.targetWords.length).toBeGreaterThanOrEqual(4);
+    }
+  });
 });

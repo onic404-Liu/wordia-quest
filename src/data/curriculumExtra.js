@@ -241,6 +241,7 @@ export const ULTIMATE_SCRAMBLE_SENTENCES = [
   // Low Grade (1-2年級)
   {
     id: 'ult_l1',
+    chapterId: 'orchard',
     grade: 'low',
     zh: '我想吃一顆紅蘋果。',
     words: ['I', 'want', 'a', 'red', 'apple'],
@@ -249,6 +250,7 @@ export const ULTIMATE_SCRAMBLE_SENTENCES = [
   },
   {
     id: 'ult_l2',
+    chapterId: 'town',
     grade: 'low',
     zh: '我們一起在公園玩耍。',
     words: ['We', 'play', 'in', 'the', 'park'],
@@ -257,6 +259,7 @@ export const ULTIMATE_SCRAMBLE_SENTENCES = [
   },
   {
     id: 'ult_l3',
+    chapterId: 'forest',
     grade: 'low',
     zh: '看那隻快樂的小狗！',
     words: ['Look', 'at', 'the', 'happy', 'dog'],
@@ -265,6 +268,7 @@ export const ULTIMATE_SCRAMBLE_SENTENCES = [
   },
   {
     id: 'ult_l4',
+    chapterId: 'academy',
     grade: 'low',
     zh: '我可以跳得非常高！',
     words: ['I', 'can', 'jump', 'very', 'high'],
@@ -273,6 +277,7 @@ export const ULTIMATE_SCRAMBLE_SENTENCES = [
   },
   {
     id: 'ult_l5',
+    chapterId: 'town',
     grade: 'low',
     zh: '我們搭黃色公車去上學。',
     words: ['We', 'take', 'the', 'yellow', 'bus'],
@@ -281,16 +286,54 @@ export const ULTIMATE_SCRAMBLE_SENTENCES = [
   },
   {
     id: 'ult_l6',
+    chapterId: 'forest',
     grade: 'low',
     zh: '藍色小鳥在樹上唱歌。',
     words: ['The', 'blue', 'bird', 'can', 'sing'],
     punct: '.',
     decoys: ['milk'],
   },
+  {
+    id: 'ult_l7',
+    chapterId: 'orchard',
+    grade: 'low',
+    zh: '這顆香甜的水蜜桃好好吃。',
+    words: ['The', 'sweet', 'peach', 'is', 'yummy'],
+    punct: '.',
+    decoys: ['chair'],
+  },
+  {
+    id: 'ult_l8',
+    chapterId: 'academy',
+    grade: 'low',
+    zh: '現在打開你的藍色書本。',
+    words: ['Open', 'your', 'blue', 'book', 'now'],
+    punct: '.',
+    decoys: ['cake'],
+  },
+  {
+    id: 'ult_l9',
+    chapterId: 'castle',
+    grade: 'low',
+    zh: '看天空那輪明亮的月亮！',
+    words: ['Look', 'at', 'the', 'bright', 'moon'],
+    punct: '!',
+    decoys: ['bread'],
+  },
+  {
+    id: 'ult_l10',
+    chapterId: 'castle',
+    grade: 'low',
+    zh: '對你的好朋友保持善良。',
+    words: ['Be', 'kind', 'to', 'your', 'friend'],
+    punct: '.',
+    decoys: ['rain'],
+  },
 
   // High Grade (3-6年級 — 進階組句與干擾詞挑戰)
   {
     id: 'ult_h1',
+    chapterId: 'forest',
     grade: 'high',
     zh: '我要去爬那座高山。',
     words: ['I', 'am', 'going', 'to', 'climb', 'the', 'mountain'],
@@ -299,6 +342,7 @@ export const ULTIMATE_SCRAMBLE_SENTENCES = [
   },
   {
     id: 'ult_h2',
+    chapterId: 'orchard',
     grade: 'high',
     zh: '我每天早上都會喝溫牛奶。',
     words: ['I', 'drink', 'warm', 'milk', 'every', 'morning'],
@@ -307,6 +351,7 @@ export const ULTIMATE_SCRAMBLE_SENTENCES = [
   },
   {
     id: 'ult_h3',
+    chapterId: 'forest',
     grade: 'high',
     zh: '那隻藍色小鳥正在樹上唱歌。',
     words: ['The', 'blue', 'bird', 'is', 'singing', 'in', 'the', 'tree'],
@@ -315,6 +360,7 @@ export const ULTIMATE_SCRAMBLE_SENTENCES = [
   },
   {
     id: 'ult_h4',
+    chapterId: 'academy',
     grade: 'high',
     zh: '我們今天下午一起去讀英文書吧！',
     words: ['Let', 'us', 'read', 'English', 'books', 'this', 'afternoon'],
@@ -323,6 +369,7 @@ export const ULTIMATE_SCRAMBLE_SENTENCES = [
   },
   {
     id: 'ult_h5',
+    chapterId: 'castle',
     grade: 'high',
     zh: '勇敢的小英雄用單字保護王國。',
     words: ['The', 'brave', 'hero', 'protects', 'the', 'kingdom', 'with', 'words'],
@@ -331,6 +378,7 @@ export const ULTIMATE_SCRAMBLE_SENTENCES = [
   },
   {
     id: 'ult_h6',
+    chapterId: 'academy',
     grade: 'high',
     zh: '下雨天的時候我喜歡在家看故事書。',
     words: ['I', 'like', 'reading', 'storybooks', 'on', 'rainy', 'days'],
@@ -339,6 +387,7 @@ export const ULTIMATE_SCRAMBLE_SENTENCES = [
   },
   {
     id: 'ult_h7',
+    chapterId: 'forest',
     grade: 'high',
     zh: '我的爸爸週末會帶我們去森林露營。',
     words: ['My', 'dad', 'takes', 'us', 'camping', 'in', 'the', 'forest'],
@@ -347,11 +396,39 @@ export const ULTIMATE_SCRAMBLE_SENTENCES = [
   },
   {
     id: 'ult_h8',
+    chapterId: 'town',
     grade: 'high',
     zh: '請在過馬路之前先看左邊和右邊。',
     words: ['Please', 'look', 'left', 'and', 'right', 'before', 'crossing'],
     punct: '.',
     decoys: ['sleeping', 'peach'],
+  },
+  {
+    id: 'ult_h9',
+    chapterId: 'orchard',
+    grade: 'high',
+    zh: '香甜的葡萄與蘋果在果園裡生長。',
+    words: ['Sweet', 'grapes', 'and', 'apples', 'grow', 'here'],
+    punct: '.',
+    decoys: ['clock', 'sleeping'],
+  },
+  {
+    id: 'ult_h10',
+    chapterId: 'town',
+    grade: 'high',
+    zh: '爺爺仔細檢查那座巨大的金色時鐘。',
+    words: ['Grandpa', 'checks', 'the', 'big', 'golden', 'clock'],
+    punct: '.',
+    decoys: ['banana', 'swimming'],
+  },
+  {
+    id: 'ult_h11',
+    chapterId: 'castle',
+    grade: 'high',
+    zh: '閃亮的星星在城堡上方散發光芒。',
+    words: ['Bright', 'stars', 'shine', 'over', 'the', 'castle'],
+    punct: '.',
+    decoys: ['pencil', 'grape'],
   },
 ];
 

@@ -337,18 +337,6 @@ export function drawChapterWeather(
   }
 
   if (chapterId === 'academy') {
-    for (let wx = 260; wx < laneW; wx += 340) {
-      const sx = Math.floor(wx - camX);
-      if (sx < -20 || sx > logicalW + 20) continue;
-      ctx.fillStyle = '#282238';
-      ctx.fillRect(sx, logicalRoadY - 38, 2, 34);
-      const wave = reduceMotion ? 0 : Math.floor(time * 6 + wx) % 2;
-      ctx.fillStyle = '#78a6e8';
-      ctx.fillRect(sx + 2, logicalRoadY - 37 + wave, 9, 5);
-      ctx.fillStyle = '#f7c868';
-      ctx.fillRect(sx + 4, logicalRoadY - 35 + wave, 3, 2);
-    }
-
     const runeCols = ['#bfaee0', '#78a6e8', '#f7c868', '#f29bb2'];
     for (let i = 0; i < weatherState.particles.length; i += 1) {
       const pt = weatherState.particles[i];
@@ -369,11 +357,6 @@ export function drawChapterWeather(
   }
 
   if (chapterId === 'town') {
-    if (laneW > 480) {
-      drawClockTowerLandmark(ctx, Math.floor(455 - camX), 68, time, bossDefeated, reduceMotion);
-      drawClockTowerLandmark(ctx, Math.floor(1560 - camX), 68, time, bossDefeated, reduceMotion);
-    }
-
     for (const pt of weatherState.particles) {
       const px = Math.floor(((pt.x + time * (pt.vx * 0.6)) % laneW) - camX);
       if (px < -4 || px > logicalW + 4) continue;
@@ -383,15 +366,6 @@ export function drawChapterWeather(
     }
     ctx.restore();
     return;
-  }
-
-  if (laneW > 480) {
-    drawPurpleTorch(ctx, Math.floor(1595 - camX), logicalRoadY + 2, time, 0, reduceMotion);
-    drawPurpleTorch(ctx, Math.floor(1706 - camX), logicalRoadY + 2, time, 2, reduceMotion);
-    drawPurpleTorch(ctx, Math.floor(860 - camX), logicalRoadY + 2, time, 1, reduceMotion);
-  } else {
-    drawPurpleTorch(ctx, 24, logicalRoadY + 2, time, 0, reduceMotion);
-    drawPurpleTorch(ctx, logicalW - 24, logicalRoadY + 2, time, 2, reduceMotion);
   }
 
   if (!reduceMotion) {
