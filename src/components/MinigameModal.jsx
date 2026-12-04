@@ -4,9 +4,9 @@ import { HeroSpriteCanvas, PixelIcon, PixelWordIcon } from '../art/spriteLoader.
 import { WORDS } from '../data/curriculum.js';
 import { evaluateAchievements } from '../data/achievements.js';
 import { playSfx, speakChinese, speakEnglish } from '../utils/audio.js';
+import { DAILY_HIGH_REWARD_LIMIT, applyMinigameResult, rewardAmounts } from '../utils/minigameRewards.js';
 import { shuffle } from '../utils/questionGen.js';
 
-const DAILY_HIGH_REWARD_LIMIT = 5;
 const CATCH_ROUNDS = 6;
 
 function getTodayDateKey() {
@@ -189,64 +189,16 @@ export default function MinigameModal({ open, onClose, save, onUpdateSave }) {
   const commitMinigameRewards = useCallback(
     ({ reviewedIds, firstTryIds, baseGold, baseBerries, petXp = 0, label, detail }) => {
       onUpdateSave((prev) => {
-        const prevToday = prev.dailyMinigame?.date === todayKey ? prev.dailyMinigame.count : 0;
-        const withinCap = prevToday < DAILY_HIGH_REWARD_LIMIT;
-        const earnedGold = withinCap ? baseGold : 5;
-        const earnedBerries = withinCap ? baseBerries : 0;
-
-        const nextMastery = { ...(prev.wordMastery || {}) };
-        const prevCollected = prev.collectedWords || [];
-        const prevWrong = prev.wrongWords || [];
-        // Filler words (picked only to reach the round size) are practice only:
-        // they never enter the word book or gain mastery.
-        const isKnown = (id) => prevCollected.includes(id) || prevWrong.includes(id);
-        const fixedIds = firstTryIds.filter(isKnown);
-        const fixedSet = new Set(fixedIds);
-
-        for (const id of fixedIds) nextMastery[id] = (nextMastery[id] || 0) + 1;
-        const nextCollected = [
-          ...prevCollected,
-          ...fixedIds.filter((id) => !prevCollected.includes(id)),
-        ];
-        const fixedCount = fixedIds.filter((id) => prevWrong.includes(id)).length;
-        const nextWrong = prevWrong.filter((id) => !fixedSet.has(id));
-
-        const nextPets = { ...(prev.pets || {}) };
-        const activeId = prev.activePetId || 'pip';
-        if (withinCap && petXp > 0 && nextPets[activeId]?.unlocked) {
-          nextPets[activeId] = {
-            ...nextPets[activeId],
-            xp: (nextPets[activeId].xp || 0) + petXp,
-          };
-        }
-
-        const updated = {
-          ...prev,
-          gold: (prev.gold || 0) + earnedGold,
-          berries: (prev.berries || 0) + earnedBerries,
-          collectedWords: nextCollected,
-          wrongWords: nextWrong,
-          wordMastery: nextMastery,
-          pets: nextPets,
-          dailyMinigame: {
-            date: todayKey,
-            count: prevToday + 1,
-          },
-          stats: {
-            ...prev.stats,
-            fixedWrongCount: (prev.stats?.fixedWrongCount || 0) + fixedCount,
-            minigamesPlayed: (prev.stats?.minigamesPlayed || 0) + 1,
-          },
-        };
-
-        const { nextSave } = evaluateAchievements(updated);
-        return nextSave;
+        const updated = applyMinigameResult(prev, { firstTryIds, baseGold, baseBerries, petXp, todayKey });
+        return evaluateAchievements(updated).nextSave;
       });
 
-      const withinCap = dailyCount < DAILY_HIGH_REWARD_LIMIT;
-      const earnedGold = withinCap ? baseGold : 5;
-      const earnedBerries = withinCap ? baseBerries : 0;
-      const earnedPetXp = withinCap ? petXp : 0;
+      const {
+        withinCap,
+        gold: earnedGold,
+        berries: earnedBerries,
+        petXp: earnedPetXp,
+      } = rewardAmounts({ playedToday: dailyCount, baseGold, baseBerries, petXp });
       playSfx('victory');
       const speech = `${label}完成！獲得 ${earnedGold} 金幣！`;
       speakChinese(speech, { slow: save.speechSlow });
