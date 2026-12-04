@@ -178,7 +178,7 @@ export function EconomyTab() {
           </h3>
           <p className="admin-meta">
             進入時 Lv.{r.entering.level}（攻擊 {r.hero.atk}、生命 {r.hero.maxHp}）・本章 +{r.chapterGold} G、+{r.chapterXp} XP ・
-            離開時 Lv.{r.leaving.level}、累計 {r.leaving.gold} G（買得起 {r.affordable} / {shopItems} 件商店裝備）
+            離開時 Lv.{r.leaving.level}、累計 {r.leaving.gold} G（{shopItems} 件商店裝備中，單件買得起 {r.affordable} 件）
           </p>
           <div className="admin-table-scroll">
             <table className="admin-table">

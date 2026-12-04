@@ -113,14 +113,17 @@ export function WordsTab() {
   );
 }
 
+// Story text marks teaching words as {{wordId}}; show them as 【word】.
+const plain = (text) => text.replace(/\{\{(\w+)\}\}/g, (_, id) => `【${id}】`);
+
 function Lines({ pages }) {
   return (
     <ol className="admin-lines">
       {pages.map((p, i) => (
         <li key={i}>
           <strong>{p.speakerName || '旁白'}</strong>
-          {p.low && <p>低：{p.low}</p>}
-          {p.high && <p>高：{p.high}</p>}
+          {p.low && <p>低：{plain(p.low)}</p>}
+          {p.high && <p>高：{plain(p.high)}</p>}
         </li>
       ))}
     </ol>
@@ -156,13 +159,13 @@ export function StoryTab() {
         <div className="admin-card">
           <h3>NPC：{chapter.npc?.name}</h3>
           <p className="admin-meta">低年級</p>
-          <ul className="admin-lines">{(story.npcByGrade?.low || []).map((t) => <li key={t}>{t}</li>)}</ul>
+          <ul className="admin-lines">{(story.npcByGrade?.low || []).map((t) => <li key={t}>{plain(t)}</li>)}</ul>
           <p className="admin-meta">高年級</p>
-          <ul className="admin-lines">{(story.npcByGrade?.high || []).map((t) => <li key={t}>{t}</li>)}</ul>
+          <ul className="admin-lines">{(story.npcByGrade?.high || []).map((t) => <li key={t}>{plain(t)}</li>)}</ul>
           <h3>NPC：魔王打倒後</h3>
           <ul className="admin-lines">
             {[...(story.npcPostBoss?.low || []), ...(story.npcPostBoss?.high || [])].map((t) => (
-              <li key={t}>{t}</li>
+              <li key={t}>{plain(t)}</li>
             ))}
           </ul>
           <h3>怪物台詞</h3>
@@ -170,8 +173,8 @@ export function StoryTab() {
             {quips.map(([id, q]) => (
               <li key={id}>
                 <strong>{[...chapter.monsters, chapter.boss].find((m) => m.id === id)?.name || id}</strong>
-                <p>低：{q.low}</p>
-                <p>高：{q.high}</p>
+                <p>低：{plain(q.low)}</p>
+                <p>高：{plain(q.high)}</p>
               </li>
             ))}
           </ul>
