@@ -5,7 +5,7 @@ import {
   PixelIcon,
   useAssetManifest,
 } from '../art/spriteLoader.js';
-import { getPetStage } from '../data/itemsAndPets.js';
+import { getPetStage } from '../data/balance.js';
 import { playSfx, speakChinese, unlockAudio } from '../utils/audio.js';
 import { listSlotSummaries } from '../utils/storage.js';
 import { drawSunbeamsAndMotes } from '../utils/weatherParticles.js';

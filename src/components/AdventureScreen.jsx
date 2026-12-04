@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CHAPTERS, WORDS } from '../data/curriculum.js';
 import { CHAPTER_STORIES, EPILOGUE_SCRIPT, PROLOGUE_SCRIPT } from '../data/storyData.js';
-import { getHeroBonusStats, getPetStage } from '../data/itemsAndPets.js';
+import { getHeroBonusStats } from '../data/itemsAndPets.js';
+import { getPetStage, heroMaxHp, xpForNextLevel } from '../data/balance.js';
 import {
   HeroSpriteCanvas,
   NpcSpriteCanvas,
@@ -17,7 +18,6 @@ import {
 } from '../art/spriteLoader.js';
 import { bgmPlayer, playSfx, setSfxMuted, speakChinese, speakEnglish, unlockAudio } from '../utils/audio.js';
 import { genListenQuestion } from '../utils/questionGen.js';
-import { xpForNextLevel } from '../utils/storage.js';
 import {
   createChapterWeather,
   drawChapterWeather,
@@ -91,7 +91,7 @@ export default function AdventureScreen({
   const weatherRef = useRef(createChapterWeather(chapter.id, LANE_WIDTH));
 
   const bonuses = getHeroBonusStats(save.equipped);
-  const maxHp = save.baseMaxHp + bonuses.maxHp;
+  const maxHp = heroMaxHp(save, bonuses);
   const nextXp = xpForNextLevel(save.level);
   const petData = save.pets?.[save.activePetId] || { unlocked: true, xp: 0 };
   const petStage = getPetStage(petData.xp || 0);

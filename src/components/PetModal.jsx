@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import StoryDialog from './StoryDialog.jsx';
 import { PetSpriteCanvas, PixelIcon } from '../art/spriteLoader.js';
-import { PETS, getPetStage } from '../data/itemsAndPets.js';
+import { PETS } from '../data/itemsAndPets.js';
+import { PET_GROWTH, PET_STAGE_XP, getPetStage } from '../data/balance.js';
 import { playSfx, speakChinese } from '../utils/audio.js';
 
 export function PetPanel({
@@ -26,9 +27,9 @@ export function PetPanel({
   const selectedPet = PETS.find((p) => p.id === selectedId) || PETS[0];
   const petData = save.pets?.[selectedPet.id] || { unlocked: false, xp: 0, affection: 0 };
   const stage = getPetStage(petData.xp || 0);
-  const MAX_XP = 80;
+  const MAX_XP = PET_STAGE_XP.stage3;
   const isMaxStage = (petData.xp || 0) >= MAX_XP;
-  const nextGoal = stage === 1 ? 30 : MAX_XP;
+  const nextGoal = stage === 1 ? PET_STAGE_XP.stage2 : MAX_XP;
 
   const handleFeed = () => {
     if (!petData.unlocked || isMaxStage || save.berries <= 0) {
@@ -36,7 +37,7 @@ export function PetPanel({
       return;
     }
     const prevStage = getPetStage(petData.xp || 0);
-    const nextXp = Math.min(MAX_XP, (petData.xp || 0) + 15);
+    const nextXp = Math.min(MAX_XP, (petData.xp || 0) + PET_GROWTH.feedXp);
     const nextStage = getPetStage(nextXp);
     const evolved = nextStage > prevStage;
     setJustEvolved(evolved);
@@ -212,7 +213,7 @@ export function PetPanel({
                   onClick={handleFeed}
                 >
                   <PixelIcon name="berry" size={20} />
-                  <span>{isMaxStage ? '已達最終形態' : '餵食果實 (+15 XP)'}</span>
+                  <span>{isMaxStage ? '已達最終形態' : `餵食果實 (+${PET_GROWTH.feedXp} XP)`}</span>
                 </button>
                 <button
                   type="button"

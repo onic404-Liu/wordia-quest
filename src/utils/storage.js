@@ -1,3 +1,5 @@
+import { HERO_START } from '../data/balance.js';
+
 const LEGACY_SAVE_KEY = 'wordia_quest_save_v1';
 const ACCOUNTS_KEY = 'wordia_quest_accounts_v2';
 export const SLOT_IDS = ['slot_1', 'slot_2', 'slot_3'];
@@ -23,9 +25,9 @@ export const DEFAULT_SAVE = {
   heroName: '拼字小勇者',
   level: 1,
   xp: 0,
-  hp: 100,
-  baseMaxHp: 100,
-  baseAtk: 22,
+  hp: HERO_START.maxHp,
+  baseMaxHp: HERO_START.maxHp,
+  baseAtk: HERO_START.atk,
   gold: 60,
   berries: 3,
   difficulty: 'high', // 'low' (1-2年級) | 'high' (3-6年級)
@@ -346,8 +348,4 @@ export function writeSave(save) {
 export function resetSave() {
   const meta = ensureAccountSystemInitialized();
   return resetSlotSave(meta.activeSlotId).save;
-}
-
-export function xpForNextLevel(level) {
-  return 60 + (level - 1) * 40;
 }

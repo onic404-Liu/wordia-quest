@@ -6,7 +6,8 @@ import {
   drawSoftShadow,
   useAssetManifest,
 } from '../art/spriteLoader.js';
-import { PETS, getPetStage } from '../data/itemsAndPets.js';
+import { PETS } from '../data/itemsAndPets.js';
+import { getPetStage } from '../data/balance.js';
 import { playSfx } from '../utils/audio.js';
 
 const LOGICAL_W = 480;
