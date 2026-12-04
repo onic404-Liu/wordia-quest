@@ -1,7 +1,24 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CHAPTERS } from '../data/curriculum.js';
 import { CHAPTER_STORIES, EPILOGUE_SCRIPT } from '../data/storyData.js';
-import { PETS, getHeroBonusStats, getPetStage } from '../data/itemsAndPets.js';
+import { PETS, getHeroBonusStats } from '../data/itemsAndPets.js';
+import {
+  LEVEL,
+  PET_GROWTH,
+  PET_SKILL,
+  SKILLS,
+  ULTIMATE,
+  applyXpGain,
+  attackDamage,
+  categoryDamage,
+  enemyHitDamage,
+  getPetStage,
+  heroAttack,
+  heroMaxHp,
+  petSkillHeal,
+  ultimateDamage,
+} from '../data/balance.js';
+import { getAdminCheats } from '../utils/adminCheats.js';
 import {
   PixelIcon,
   PixelWordIcon,
@@ -19,7 +36,6 @@ import {
   genSpellQuestion,
   genUltimateScrambleQuestion,
 } from '../utils/questionGen.js';
-import { xpForNextLevel } from '../utils/storage.js';
 import {
   createChapterWeather,
   drawChapterWeather,
@@ -249,8 +265,8 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
   );
   const chapStory = CHAPTER_STORIES[chapter.id];
   const bonuses = getHeroBonusStats(save.equipped);
-  const maxHp = save.baseMaxHp + bonuses.maxHp;
-  const heroAtk = save.baseAtk + bonuses.atk + (save.level - 1) * 3;
+  const maxHp = heroMaxHp(save, bonuses);
+  const heroAtk = heroAttack(save, bonuses);
   const activePet = PETS.find((p) => p.id === save.activePetId) || PETS[0];
   const petData = save.pets?.[activePet.id] || { unlocked: true, xp: 0 };
   const petStage = getPetStage(petData.xp || 0);
@@ -260,7 +276,10 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
   const [enemyHp, setEnemyHp] = useState(enemy.hp);
   const [enemyTrailHp, setEnemyTrailHp] = useState(enemy.hp);
   const [combo, setCombo] = useState(0);
-  const [ultimateCharge, setUltimateCharge] = useState(0);
+  const [adminCheats] = useState(getAdminCheats);
+  const [ultimateCharge, setUltimateCharge] = useState(() =>
+    adminCheats.fullUltimate ? ULTIMATE.chargeNeeded : 0
+  );
   const [petCooldown, setPetCooldown] = useState(0);
   const [shieldTurns, setShieldTurns] = useState(0);
   const [activeSkill, setActiveSkill] = useState('listen');
@@ -285,8 +304,8 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
   });
 
   const activeSkillRef = useRef('listen');
-  const wrongWordsRef = useRef(save.wrongWords);
-  wrongWordsRef.current = save.wrongWords;
+  const reviewRef = useRef(null);
+  reviewRef.current = { wrongWords: save.wrongWords, mastery: save.wordMastery };
   const recentIdsRef = useRef([]);
   const recentUltIdsRef = useRef([]);
   const initialSpokenRef = useRef(false);
@@ -722,12 +741,13 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
       spellBoostRef.current = false;
       let q;
       const recent = recentIdsRef.current;
+      const review = { ...reviewRef.current, recentIds: recent };
       if (skillType === 'listen') {
-        q = genListenQuestion(chapter.id, save.difficulty, wrongWordsRef.current, recent);
+        q = genListenQuestion(chapter.id, save.difficulty, review);
         recentIdsRef.current = [...recent, q.target.id].slice(-6);
         if (autoSpeak) speakEnglish(q.target.word, { slow: save.speechSlow });
       } else if (skillType === 'spell') {
-        q = genSpellQuestion(chapter.id, save.difficulty, wrongWordsRef.current, recent);
+        q = genSpellQuestion(chapter.id, save.difficulty, review);
         recentIdsRef.current = [...recent, q.target.id].slice(-6);
         const initSlots = q.letters.map((_, idx) =>
           idx === q.prefilledIndex ? { id: `pre-${idx}`, ch: q.letters[idx], locked: true } : null
@@ -735,10 +755,10 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
         setSpellSlots(initSlots);
         if (autoSpeak) speakEnglish(q.target.word, { slow: save.speechSlow });
       } else if (skillType === 'sentence') {
-        q = genSentenceQuestion(chapter.id, save.difficulty, wrongWordsRef.current, recent);
+        q = genSentenceQuestion(chapter.id, save.difficulty, review);
         recentIdsRef.current = [...recent, q.sentence.id].slice(-6);
       } else {
-        q = genCategoryQuestion(chapter.id, save.difficulty, wrongWordsRef.current, recent);
+        q = genCategoryQuestion(chapter.id, save.difficulty, review);
         recentIdsRef.current = [...recent, q.target.id].slice(-6);
       }
       setQuestion(q);
@@ -812,16 +832,9 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
       const xpEarned = enemy.xp;
       const berriesEarned = enemy.berries;
 
-      let newLevel = save.level;
-      let newXp = save.xp + xpEarned;
-      let levelsGained = 0;
-      while (newXp >= xpForNextLevel(newLevel)) {
-        newXp -= xpForNextLevel(newLevel);
-        newLevel += 1;
-        levelsGained += 1;
-      }
+      const { level: newLevel, xp: newXp, levelsGained } = applyXpGain(save.level, save.xp, xpEarned);
 
-      const nextBaseMaxHp = save.baseMaxHp + levelsGained * 10;
+      const nextBaseMaxHp = save.baseMaxHp + levelsGained * LEVEL.maxHpPerLevel;
       const nextTotalMaxHp = nextBaseMaxHp + bonuses.maxHp;
       const savedHp = levelsGained > 0 ? nextTotalMaxHp : Math.max(20, finalHp);
 
@@ -847,7 +860,7 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
         if (rewardPetId && !save.pets?.[rewardPetId]?.unlocked) {
           unlockedPet = PETS.find((p) => p.id === rewardPetId);
         } else if (rewardPetId === 'pip') {
-          pipBonusXp = 20;
+          pipBonusXp = PET_GROWTH.pipBossBonusXp;
         }
       }
 
@@ -858,7 +871,10 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
       if (nextPets[activePet.id]?.unlocked) {
         nextPets[activePet.id] = {
           ...nextPets[activePet.id],
-          xp: (nextPets[activePet.id].xp || 0) + 6 + (activePet.id === 'pip' ? pipBonusXp : 0),
+          xp:
+            (nextPets[activePet.id].xp || 0) +
+            PET_GROWTH.victoryXp +
+            (activePet.id === 'pip' ? pipBonusXp : 0),
         };
       } else if (pipBonusXp > 0 && nextPets.pip?.unlocked) {
         nextPets.pip = { ...nextPets.pip, xp: (nextPets.pip.xp || 0) + pipBonusXp };
@@ -931,15 +947,15 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
       onUpdateSave((prev) => ({
         stats: { ...prev.stats, maxCombo: Math.max(prev.stats.maxCombo || 0, nextCombo) },
       }));
-      setUltimateCharge((c) => Math.min(3, c + 1));
+      setUltimateCharge((c) => Math.min(ULTIMATE.chargeNeeded, c + 1));
       if (petCooldown > 0) setPetCooldown((c) => c - 1);
 
       // Sentence Shield: Pure defensive Aura around Hero (no attack / zero monster damage!)
       if (skillKind === 'sentence') {
-        const barrierHeal = 8;
+        const barrierHeal = SKILLS.sentence.heal;
         const nextHeroHp = Math.min(maxHp, heroHp + barrierHeal);
         playSfx('heal');
-        setShieldTurns(3);
+        setShieldTurns(SKILLS.sentence.shieldTurns);
         setHeroHp(nextHeroHp);
         setFeedback({
           ok: true,
@@ -965,13 +981,14 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
         return;
       }
 
-      const boost = spellBoostRef.current ? 12 : 0;
+      const boosted = spellBoostRef.current;
       spellBoostRef.current = false;
       const isHeal = skillKind === 'category';
-      const dmg = isHeal
-        ? Math.round(heroAtk * 0.5)
-        : Math.round((heroAtk + (skillKind === 'spell' ? 10 : 4) + boost) * (1 + (nextCombo - 1) * 0.15));
-      const healAmt = isHeal ? 24 : 0;
+      const normalDmg = isHeal
+        ? categoryDamage(heroAtk)
+        : attackDamage({ heroAtk, skillKind, combo: nextCombo, boosted });
+      const dmg = adminCheats.oneHitKill ? enemyHp : normalDmg;
+      const healAmt = isHeal ? SKILLS.category.heal : 0;
       const nextEnemyHp = Math.max(0, enemyHp - dmg);
       const nextHeroHp = isHeal ? Math.min(maxHp, heroHp + healAmt) : heroHp;
 
@@ -1013,9 +1030,8 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
       setCombo(0);
       spellBoostRef.current = false;
       if (petCooldown > 0) setPetCooldown((c) => c - 1);
-      const rawTaken = Math.max(5, Math.round(enemy.atk * 0.75));
       const shielded = shieldTurns > 0;
-      const taken = shielded ? Math.max(2, Math.round(rawTaken * 0.4)) : rawTaken;
+      const taken = enemyHitDamage(enemy.atk, shielded);
       if (shielded) {
         setShieldTurns((s) => Math.max(0, s - 1));
       }
@@ -1139,13 +1155,13 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
     if (petCooldown > 0 || !question || isAnimating || battleEnd) return;
     unlockAudio();
     playSfx('pet');
-    setPetCooldown(2);
+    setPetCooldown(PET_SKILL.cooldownTurns);
     const cheer = activePet.cheers[0];
     speakChinese(cheer.zh, { slow: save.speechSlow });
 
     const st = activePet.skillType || 'hint_letter';
     let popText = '';
-    let heal = 12 + petStage * 3;
+    let heal = petSkillHeal(petStage);
 
     // Smart Spell Helper: fix first wrong OR empty slot so we never auto-submit a wrong spelling!
     const fillSafeSpellLetter = (boostDmg = false) => {
@@ -1206,30 +1222,30 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
       // Puff: Smart spell fill with instant +12 damage boost
       if (question.type === 'spell') {
         fillSafeSpellLetter(true);
-        popText = `魔法 +12傷`;
+        popText = `魔法 +${SKILLS.spellBoost}傷`;
       } else {
         spellBoostRef.current = true;
-        popText = `魔法 +12傷 +${heal}HP`;
+        popText = `魔法 +${SKILLS.spellBoost}傷 +${heal}HP`;
       }
     } else if (st === 'shield_heal') {
       // Ticky: Big heal +1 combo +1 ultimate charge!
-      heal = 28 + petStage * 4;
+      heal = PET_SKILL.shieldHealBase + petStage * PET_SKILL.shieldHealPerStage;
       setCombo((c) => c + 1);
-      setUltimateCharge((u) => Math.min(3, u + 1));
+      setUltimateCharge((u) => Math.min(ULTIMATE.chargeNeeded, u + 1));
       popText = `+${heal}HP COMBO!`;
     } else if (st === 'gold_combo') {
       // Lumi: Direct starlight damage + bonus gold + heal!
-      heal = 16;
-      bonusGoldRef.current += 10;
-      setBossBonusGold((g) => g + 10);
-      const starDmg = Math.round(heroAtk * 0.9);
+      heal = PET_SKILL.starHeal;
+      bonusGoldRef.current += PET_SKILL.starGold;
+      setBossBonusGold((g) => g + PET_SKILL.starGold);
+      const starDmg = Math.round(heroAtk * PET_SKILL.starAtkMult);
       const nextEnemyHp = Math.max(0, enemyHp - starDmg);
       setHeroHp((h) => Math.min(maxHp, h + heal));
       setIsAnimating(true);
       setFeedback({
         ok: true,
         title: `${activePet.name} 施放星光共鳴！`,
-        detail: `造成 ${starDmg} 點星光傷害、回復 ${heal} HP，勝利金幣 +10 G！`,
+        detail: `造成 ${starDmg} 點星光傷害、回復 ${heal} HP，勝利金幣 +${PET_SKILL.starGold} G！`,
       });
       animRef.current = {
         active: true,
@@ -1238,7 +1254,7 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
         startMs: performance.now(),
         durationMs: 1300,
         impactMs: 650,
-        popText: `-${starDmg}! +10G`,
+        popText: `-${starDmg}! +${PET_SKILL.starGold}G`,
         popColor: '#ffd24c',
       };
       scheduleTimer(() => {
@@ -1267,7 +1283,7 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
 
   // Limit Break Ultimate: Opens Word-Block Sentence Scramble Trial!
   const handleUltimate = () => {
-    if (ultimateCharge < 3 || isAnimating || battleEnd) return;
+    if (ultimateCharge < ULTIMATE.chargeNeeded || isAnimating || battleEnd) return;
     unlockAudio();
     playSfx('evolve');
     const uq = genUltimateScrambleQuestion(save.difficulty, recentUltIdsRef.current);
@@ -1288,9 +1304,8 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
     }));
     speakEnglish(uq.fullSentence, { slow: save.speechSlow });
 
-    const mult = perfectFirstTry ? 2.8 : 2.2;
-    const bonusHeal = perfectFirstTry ? 20 : 0;
-    const dmg = Math.round(heroAtk * mult);
+    const bonusHeal = perfectFirstTry ? ULTIMATE.perfectHeal : 0;
+    const dmg = ultimateDamage(heroAtk, perfectFirstTry);
     const nextEnemyHp = Math.max(0, enemyHp - dmg);
     const nextHeroHp = Math.min(maxHp, heroHp + bonusHeal);
 
@@ -1437,7 +1452,7 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
             <div className="ult-gauge-wrap">
               <PixelIcon name="rainbow" size={18} />
               <div className="pixel-bar ult-bar">
-                <div className="pixel-bar-fill bar-ult" style={{ width: `${(ultimateCharge / 3) * 100}%` }} />
+                <div className="pixel-bar-fill bar-ult" style={{ width: `${(ultimateCharge / ULTIMATE.chargeNeeded) * 100}%` }} />
               </div>
             </div>
           </div>
@@ -1512,7 +1527,7 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
               <span>{petCooldown > 0 ? `夥伴冷卻 (${petCooldown})` : `${activePet.name.split(' ')[0]} 支援`}</span>
             </button>
 
-            {ultimateCharge >= 3 && (
+            {ultimateCharge >= ULTIMATE.chargeNeeded && (
               <button
                 type="button"
                 disabled={isAnimating}

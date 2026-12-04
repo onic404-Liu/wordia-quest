@@ -134,12 +134,6 @@ export const PETS = [
   },
 ];
 
-export function getPetStage(xp = 0) {
-  if (xp >= 80) return 3;
-  if (xp >= 30) return 2;
-  return 1;
-}
-
 export function getHeroBonusStats(equipped) {
   let maxHp = 0;
   let atk = 0;

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import StoryDialog from './StoryDialog.jsx';
 import { HeroSpriteCanvas, PetSpriteCanvas, PixelIcon } from '../art/spriteLoader.js';
 import { CHAPTERS } from '../data/curriculum.js';
-import { getPetStage } from '../data/itemsAndPets.js';
+import { getPetStage } from '../data/balance.js';
 import { listSlotSummaries } from '../utils/storage.js';
 import { playSfx, speakChinese } from '../utils/audio.js';
 
