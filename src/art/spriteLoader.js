@@ -109,24 +109,26 @@ export function PixelIcon({ name, size = 24, className = '', title = '' }) {
       'aria-hidden': true,
     });
   }
-  const scale = size / 16;
+  const cw = cell.w || 16;
+  const ch = cell.h || 16;
+  const scale = size / cw;
   const imgW = (manifest._images?.[manifest.uiAtlas.src]?.width || 192) * scale;
   const imgH = (manifest._images?.[manifest.uiAtlas.src]?.height || 80) * scale;
   return React.createElement('span', {
-    className: `pixel-art pixel-atlas-icon ${className}`,
+    className: `${cw > 16 ? 'hibit-sprite' : 'pixel-art'} pixel-atlas-icon ${className}`,
     role: title ? 'img' : undefined,
     'aria-label': title || undefined,
     'aria-hidden': title ? undefined : true,
     style: {
       width: size,
-      height: size,
+      height: size * (ch / cw),
       display: 'inline-block',
       flexShrink: 0,
       backgroundImage: `url(${manifest.uiAtlas.src})`,
       backgroundPosition: `-${cell.x * scale}px -${cell.y * scale}px`,
       backgroundSize: `${imgW}px ${imgH}px`,
       backgroundRepeat: 'no-repeat',
-      imageRendering: 'pixelated',
+      imageRendering: cw > 16 ? 'auto' : 'pixelated',
     },
   });
 }
@@ -141,24 +143,26 @@ export function PixelWordIcon({ wordId, size = 48, className = '', alt = '' }) {
       'aria-hidden': true,
     });
   }
-  const scale = size / 16;
+  const cw = cell.w || 16;
+  const ch = cell.h || 16;
+  const scale = size / cw;
   const imgW = (manifest._images?.[manifest.wordAtlas.src]?.width || 160) * scale;
   const imgH = (manifest._images?.[manifest.wordAtlas.src]?.height || 160) * scale;
   return React.createElement('span', {
-    className: `pixel-art pixel-atlas-icon ${className}`,
+    className: `${cw > 16 ? 'hibit-sprite' : 'pixel-art'} pixel-atlas-icon ${className}`,
     role: alt ? 'img' : undefined,
     'aria-label': alt || undefined,
     'aria-hidden': alt ? undefined : true,
     style: {
       width: size,
-      height: size,
+      height: size * (ch / cw),
       display: 'inline-block',
       flexShrink: 0,
       backgroundImage: `url(${manifest.wordAtlas.src})`,
       backgroundPosition: `-${cell.x * scale}px -${cell.y * scale}px`,
       backgroundSize: `${imgW}px ${imgH}px`,
       backgroundRepeat: 'no-repeat',
-      imageRendering: 'pixelated',
+      imageRendering: cw > 16 ? 'auto' : 'pixelated',
     },
   });
 }

@@ -646,8 +646,12 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
       // 5. Distinct Skill Projectiles: Sword Crescent Wave vs Roaring Spell Fireball vs Boss Projectiles
       const fxAnimInfo = manifest.props?.fxAnim;
       const fxAnimImg = fxAnimInfo ? manifest._images[fxAnimInfo.sheet] : null;
+      const fxW = fxAnimInfo?.frameW || 32;
+      const fxH = fxAnimInfo?.frameH || 32;
       const bossFxInfo = manifest.props?.bossFx;
       const bossFxImg = bossFxInfo ? manifest._images[bossFxInfo.sheet] : null;
+      const bFxW = bossFxInfo?.frameW || 32;
+      const bFxH = bossFxInfo?.frameH || 32;
 
       const slashTheme = { glow: '#ffd24c', core: '#fffdf2', aura: 'rgba(255, 224, 102, 0.38)' };
 
@@ -712,29 +716,31 @@ export default function BattleScreen({ enemy, save, onUpdateSave, onFinish }) {
             if (anim.kind === 'enemy' && enemy.isBoss && bossFxImg && bossFxInfo.bosses?.[enemy.spriteId]) {
               const bFrames = bossFxInfo.bosses[enemy.spriteId];
               const bf = bFrames[Math.floor(elapsed / 90) % bFrames.length];
-              ctx.drawImage(bossFxImg, bf * 32, 0, 32, 32, curX - 40, arcY - 40, 80, 80);
+              ctx.imageSmoothingEnabled = bFxW > 32;
+              ctx.drawImage(bossFxImg, bf * bFxW, 0, bFxW, bFxH, curX - 40, arcY - 40, 80, 80);
             } else if (fxAnimImg) {
               const frames = fxAnimInfo.poses?.fireball || [6, 7, 8];
               const ff = frames[Math.floor(elapsed / 85) % frames.length];
-              ctx.drawImage(fxAnimImg, ff * 32, 0, 32, 32, curX - 36, arcY - 36, 72, 72);
+              ctx.imageSmoothingEnabled = fxW > 32;
+              ctx.drawImage(fxAnimImg, ff * fxW, 0, fxW, fxH, curX - 36, arcY - 36, 72, 72);
             }
             ctx.restore();
           }
         }
 
         ctx.save();
-        ctx.imageSmoothingEnabled = false;
+        ctx.imageSmoothingEnabled = fxW > 32;
         if (anim.kind === 'heal' && fxAnimImg && elapsed < 1200) {
           const hFrames = fxAnimInfo.poses?.heal || [12, 13, 14, 15];
           const hf = hFrames[Math.floor(elapsed / 120) % hFrames.length];
           const lift = Math.floor((elapsed / 1200) * 36);
-          ctx.drawImage(fxAnimImg, hf * 32, 0, 32, 32, heroX - 38, BATTLE_FOOT_Y - 92 - lift, 76, 76);
+          ctx.drawImage(fxAnimImg, hf * fxW, 0, fxW, fxH, heroX - 38, BATTLE_FOOT_Y - 92 - lift, 76, 76);
         }
 
         if (anim.kind === 'purify' && fxAnimImg) {
           const pFrames = fxAnimInfo.poses?.purify || [20, 21, 22, 23];
           const pf = pFrames[Math.floor(elapsed / 140) % pFrames.length];
-          ctx.drawImage(fxAnimImg, pf * 32, 0, 32, 32, enemyX - 44, BATTLE_FOOT_Y - 96, 88, 88);
+          ctx.drawImage(fxAnimImg, pf * fxW, 0, fxW, fxH, enemyX - 44, BATTLE_FOOT_Y - 96, 88, 88);
         }
         ctx.restore();
 

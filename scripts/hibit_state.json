@@ -10,5 +10,14 @@
   "phase2_int_rest_academy": "v2.0-hibit:7a2a8949663e2dcc",
   "phase2_int_rest_town": "v2.0-hibit:7a55fdc0f199fe37",
   "phase2_int_rest_castle": "v2.0-hibit:e3df7108eb353fd6",
-  "phase2_int_pet_greenhouse": "v2.0-hibit:a742cc97febfbd32"
+  "phase2_int_pet_greenhouse": "v2.0-hibit:a742cc97febfbd32",
+  "phase3_ui_atlas": "v3.0-epx64:3e45c80f2a94e48b",
+  "phase3_word_atlas": "v3.0-epx64:de6668388cd0ba37",
+  "phase2_sheet_monsters": "v2.0-hibit:a5e78cae1058d6cc",
+  "phase2_sheet_bosses_owl": "v2.0-hibit:8cb33e3b509b0200",
+  "phase2_sheet_npcs": "v2.0-hibit:89d3e8e437055ccd",
+  "phase2_sheet_pet_hooty": "v2.0-hibit:ec8f32ae1e9f9fab",
+  "phase2_sheet_pet_puff": "v2.0-hibit:545a4f2d93174b5b",
+  "phase2_sheet_pet_ticky": "v2.0-hibit:83bb0bf247c998ff",
+  "phase2_sheet_pet_lumi": "v2.0-hibit:6310132b672b173c"
 }

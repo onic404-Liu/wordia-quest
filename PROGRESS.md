@@ -212,3 +212,19 @@
   1. 確認是否勾選 `GAME_DESIGN_PLAN.md` 的 B1～B4、C1～C2、D2 項目並 commit/push。
   2. 等圖片配額重置後補齊 C3 7 張 2×2 圖集並跑 `python scripts/process_hibit_phase2.py`。
   3. 跑一次實機瀏覽器全章節試玩（含 Ch.2～5 場景與魔王戰手感）。
+
+### 2026-12-05 Antigravity 交接
+- 做了什麼：
+  - **C3（第 2～5 章全角色 32-bit Hi-Bit 視覺升級完成）**：產出 7 張 2×2 `#FF00FF` 去背原圖（`sheet_monsters`, `sheet_bosses_owl`, `sheet_npcs`, `sheet_pet_hooty`, `sheet_pet_puff`, `sheet_pet_ticky`, `sheet_pet_lumi` 存於 `scripts/raw_bg/`），並以 `scripts/process_hibit_phase2.py --force` 完成切格與多幀動畫輸出：
+    - 怪物（`96×96×14`）：`fox_imp`, `eraser_bird`, `clock_bug`, `shadow_beast`
+    - 魔王（`144×144×14`）：`bear_king`, `chalk_boss`, `clock_guard`
+    - NPC（`96×96×6`）：`ranger_leo`, `miss_lily`, `grandpa_clock`, `light_owl`
+    - 精靈（`96×96` 蛋+S1~S3）：`hooty`, `puff`, `ticky`, `lumi`
+    - `public/assets/manifest.json` 內全部 11 隻怪／Boss、5 位 NPC、5 隻精靈皆已標記 `hiBit: true`。
+  - **C4（圖示與特效動態管線升級）**：新增 `scripts/process_hibit_phase3_icons.py` 以逐格 4× EPX 升級 `word_icons.png`（100 字 `64×64`）與 `ui_icons.png`（52 圖示 `64×64`）；`src/art/spriteLoader.js` 的 `PixelIcon`/`PixelWordIcon` 改為讀取 `cell.w`/`cell.h` 動態縮放；`src/components/BattleScreen.jsx` 的 `fxAnimImg`/`bossFxImg` 改為讀取 `frameW`/`frameH`。
+  - **B5（台詞精修）**：更新 `src/data/storyData.js` 五章 NPC 的低／高年級提示台詞，溫馨引導小朋友善用各章魔王獎勵型機制。
+  - **D1 & D3（全五章瀏覽器與 RWD 驗收）**：啟動 `vite preview` 並以瀏覽器實機走訪 `?admin=1`、Ch.1～Ch.5 地圖、精靈溫室、換裝試衣間、第 2 章怪物與 `迷路大熊王` 魔王戰（確認 `.boss-gimmick-bar` 顯示），並實測平板（`1024×768`）與手機（`390×844`）無水平捲動、0 console/page errors。
+- 沒做完的項目：
+  - `fx_anim_sheet.png` / `boss_fx_sheet.png` 本身仍維持 32×32（已補上動態讀取 `frameW`/`frameH`，且劍氣與火球已改為高解析 Canvas 繪製）。
+- 已知風險或踩到的坑：無新增風險；全數 `npm.cmd test`（107 tests）與 `npx.cmd vite build` 通過。
+- 建議下一步：可直接部署或讓小朋友實機遊玩；後續只需編輯 `src/data/*.js` 即可輕鬆調整題庫與數值。

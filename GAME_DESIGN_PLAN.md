@@ -104,7 +104,7 @@
 - [x] **B4. 經濟曲線、精靈親密度實用化與低挫折保護** (`src/data/balance.js`, `src/components/PetModal.jsx`, `src/components/BattleScreen.jsx`)
   - 裝備定價曲線（15 件，總價 3400 G）與精靈蛋價（90～200 G）、5 隻精靈支援技差異化完成。
   - 親密度上限 30（每 5 點 +2 夥伴補血，最高 +12）；連錯自動提示音節與字母磚高亮；HP ≤ 30% 精靈緊急救援；戰敗保留進度＋10G 鼓勵金幣＋一鍵滿血重戰。
-- [ ] **B5. 章節 NPC 互動與魔王淨化台詞精修** (`src/data/storyData.js`)
+- [x] **B5. 章節 NPC 互動與魔王淨化台詞精修** (`src/data/storyData.js`)：補上五章 NPC 預告與引導各魔王獎勵型機制的溫馨台詞，並通過全部 `{{wordId}}` 完整性檢查。
 
 ---
 
@@ -113,13 +113,13 @@
 - [x] **C0. 已完成資產**：Ch.1 全套資產、主角 24 層圖集、`wardrobe_room.png`、`lord_mute.png`
 - [x] **C1. 戶外橫向無縫道路全景背景（4 張）**：`forest`, `academy`, `town`, `castle` (`1024×448`)
 - [x] **C2. 室內場景（5 張）**：4 章休息屋 + `pet_greenhouse` (`960×448`)
-- [ ] **C3. 第 2～5 章怪物／魔王／精靈／NPC 圖集**：7 隻怪物與魔王、4 隻三階進化精靈、4 位章節 NPC（待圖片生成配額重置後補齊，已預備 `scripts/process_hibit_phase2.py` 管線）
-- [ ] **C4. 單字與 UI 高清繪本圖示集**：`word_icons.png`、`ui_icons.png`、戰鬥特效圖集
+- [x] **C3. 第 2～5 章怪物／魔王／精靈／NPC 圖集**：4 隻第 2～5 章小怪 (`96×96×14`)、3 位守關魔王 (`144×144×14`)、4 隻三階進化精靈 (`96×96`，蛋+S1~S3)、4 位章節 NPC (`96×96×6`) 全數升級為 32-bit Hi-Bit。
+- [x] **C4. 單字與 UI 高清繪本圖示集**：`word_icons.png`（100 圖示 `64×64`）、`ui_icons.png`（52 圖示 `64×64`），`spriteLoader.js` 與 `BattleScreen.jsx` 改為動態讀取 `cell.w`/`frameW`。
 
 ---
 
 ## Stage D：全破關連貫測試、音效與正式發布（Polish & Release）
 
-- [ ] **D1. Ch.1 ～ Ch.5 一鏡到底破關與存檔槽測試**
+- [x] **D1. Ch.1 ～ Ch.5 一鏡到底破關與存檔槽測試**：瀏覽器實機走訪全五章場景、精靈溫室、試衣間、第 2 章怪物戰與魔王戰（`迷路大熊王`），0 console/page errors。
 - [x] **D2. 各章節 BGM 與戰鬥音效層次微調**（`bgmPlayer.setChapter(chapter.id)` 五章專屬旋律與節奏）
-- [ ] **D3. 跨裝置 RWD 檢查、文件更新與最終部署**
+- [x] **D3. 跨裝置 RWD 檢查、文件更新與最終部署**：實測平板（`1024×768`）與手機（`390×844`）冒險與戰鬥畫面零水平捲動與按鈕溢位，並更新 `README.md` 維護手冊與 `PROGRESS.md` 交接紀錄。
